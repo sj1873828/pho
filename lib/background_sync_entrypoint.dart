@@ -25,6 +25,8 @@ import 'package:img_syncer/proto/img_syncer.pbgrpc.dart';
 import 'package:img_syncer/run_server.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/storage/storage.dart';
+import 'package:img_syncer/telegram_service.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/sync/background_runner.dart';
 import 'package:img_syncer/sync/bg_task_scheduler.dart';
 import 'package:path_provider/path_provider.dart';
@@ -92,6 +94,9 @@ void backgroundSyncEntrypoint() async {
   }
 
   // Step 6: 初始化 drive（依赖 Step 4 设置的 storage）
+  // Cargar almacenamientos y secretos (Keychain) para saber si la
+  // predeterminada es Telegram.
+  await WdFotosSettings.load();
   await initDrive();
 
   // Step 7: 填充 assetModel.localAssets
@@ -140,14 +145,40 @@ void backgroundSyncEntrypoint() async {
   for (final id in stateModel.syncedIDs) {
     uploadedIds[id] = true;
   }
-  final result = await runSyncOnce(
-    storage: storageClient,
-    assets: assetModel.localAssets,
-    uploadedIds: uploadedIds,
-    parallelCount: 1,
-    shouldStop: () => cancelFlag,
-    refreshUnSync: true,
-  );
+  // Predeterminada Telegram: subir solo lo nuevo por la Bot API en vez
+  // de sincronizar contra el servidor Go.
+  final SyncResult result;
+  if (WdFotosSettings.defaultStorage?.isTelegram ?? false) {
+    try {
+      final tg = await TelegramService.uploadAssets(
+        assetModel.localAssets,
+        onlyNew: true,
+        shouldStop: () => cancelFlag,
+      );
+      result = SyncResult(
+          succeeded: tg.uploaded,
+          failed: tg.failed,
+          total: tg.uploaded + tg.failed + tg.skipped,
+          duration: Duration.zero,
+          failures: const {});
+    } catch (_) {
+      result = const SyncResult(
+          succeeded: 0,
+          failed: 1,
+          total: 1,
+          duration: Duration.zero,
+          failures: {});
+    }
+  } else {
+    result = await runSyncOnce(
+      storage: storageClient,
+      assets: assetModel.localAssets,
+      uploadedIds: uploadedIds,
+      parallelCount: 1,
+      shouldStop: () => cancelFlag,
+      refreshUnSync: true,
+    );
+  }
 
   // Step 11: 完成后处理
   await prefs.setInt('last_bg_sync_success_count', result.succeeded);

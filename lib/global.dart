@@ -7,6 +7,7 @@ import 'package:img_syncer/storage/storage.dart';
 import 'package:img_syncer/util.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/wdfotos_data.dart';
+import 'package:img_syncer/telegram_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -45,6 +46,9 @@ class Global {
 
       final prefs = await SharedPreferences.getInstance();
       await WdFotosSettings.load();
+      // Histórico de Telegram: cargar el JSON local y fusionar la copia
+      // WebDAV al abrir la app (multidispositivo).
+      TelegramService.refreshDb();
       WdFotosData.instance.load();
     WdFotosData.instance.load();
       if (isDesktop()) {
@@ -247,6 +251,12 @@ Future<void> initDrive() async {
           assetModel.remoteLastError = rsp.message;
         }
       }
+      break;
+    case Drive.telegram:
+      // Telegram no usa el servidor Go; solo marca almacenamiento listo
+      // si hay token y Chat ID en el almacén seguro.
+      settingModel.setRemoteStorageSetted(
+          WdFotosSettings.telegramConfigured);
       break;
   }
 }

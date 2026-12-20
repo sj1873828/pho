@@ -15,6 +15,8 @@ import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:img_syncer/sync/background_runner.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
+import 'package:img_syncer/telegram_route.dart';
+import 'package:img_syncer/telegram_service.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 
 export 'package:img_syncer/sync/background_runner.dart'
@@ -177,6 +179,37 @@ class SyncBodyState extends State<SyncBody> {
     // Las subidas van siempre a la nube predeterminada.
     await WdFotosSettings.applyDefault();
     await keepScreenOn(true);
+    if (WdFotosSettings.defaultStorage?.isTelegram ?? false) {
+      // Predeterminada Telegram: solo lo nuevo según el histórico JSON.
+      try {
+        final result = await TelegramService.uploadAssets(
+          all,
+          onlyNew: true,
+          shouldStop: () => stateModel.needStopSync,
+          onProgress: (done, total, failed) {
+            if (mounted) {
+              stateModel.setSyncProgress(total, done, failed);
+            }
+            SyncNotifier.showProgress(done, total);
+          },
+        );
+        await SyncNotifier.showComplete(result.uploaded, result.failed);
+        SnackBarManager.showSnackBar(
+            '${l10n.telegramDone}: ${result.uploaded} / ${result.skipped} / ${result.failed}');
+        await refreshUnsynchronizedPhotos();
+      } catch (e) {
+        SnackBarManager.showSnackBar(telegramErrorText(e));
+      } finally {
+        await keepScreenOn(false);
+        if (mounted) {
+          setState(() {
+            syncing = false;
+          });
+        }
+        stateModel.setSyncProgress(0, 0, 0);
+      }
+      return;
+    }
     await runSyncOnce(
       storage: storageClient,
       assets: all,

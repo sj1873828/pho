@@ -11,6 +11,7 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/sync/background_runner.dart';
 import 'package:img_syncer/sync/bg_task_scheduler.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
+import 'package:img_syncer/telegram_service.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 
 Timer? autoSyncTimer;
@@ -58,6 +59,20 @@ Future<void> reloadAutoSyncTimer() async {
     }
     final entities = await getPhotos();
     final all = entities.map((e) => Asset(local: e)).toList();
+    if (WdFotosSettings.defaultStorage?.isTelegram ?? false) {
+      // Automática a Telegram: solo lo nuevo; sin contraseña de
+      // cifrado el servicio bloquea y no sube nada en claro.
+      try {
+        final result = await TelegramService.uploadAssets(all,
+            onlyNew: true,
+            shouldStop: () => stateModel.needStopSync,
+            onProgress: (done, total, failed) {
+              SyncNotifier.showProgress(done, total);
+            });
+        await SyncNotifier.showComplete(result.uploaded, result.failed);
+      } catch (_) {}
+      return;
+    }
     // 重置中断标志：后台定时同步独立于手动 sync 的 stop 状态。
     stateModel.needStopSync = false;
     // 过滤逻辑（视频/图片跳过、日期边界、扩展名白名单）由 runSyncOnce

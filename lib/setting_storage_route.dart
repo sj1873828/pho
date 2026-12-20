@@ -6,6 +6,7 @@ import 'package:img_syncer/storageform/webdavform.dart';
 import 'package:img_syncer/storageform/nfsform.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/telegram_route.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:provider/provider.dart';
 
@@ -55,9 +56,11 @@ class SettingStorageRouteBody extends StatelessWidget {
             for (final s in storages)
               ListTile(
                 leading: Icon(
-                  s.id == WdFotosSettings.defaultStorageId
-                      ? Icons.star
-                      : Icons.cloud_outlined,
+                  s.isTelegram
+                      ? Icons.send_outlined
+                      : s.id == WdFotosSettings.defaultStorageId
+                          ? Icons.star
+                          : Icons.cloud_outlined,
                 ),
                 title: Text(s.name),
                 subtitle: Text(
@@ -78,8 +81,9 @@ class SettingStorageRouteBody extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (context) =>
-                                  EditStorageRoute(existing: s)),
+                              builder: (context) => s.isTelegram
+                                  ? const TelegramRoute()
+                                  : EditStorageRoute(existing: s)),
                         );
                       }
                     } else if (action == 'delete') {
@@ -101,6 +105,13 @@ class SettingStorageRouteBody extends StatelessWidget {
                   await WdFotosSettings.setView(s.id);
                   await WdFotosSettings.applyView();
                   eventBus.fire(RemoteRefreshEvent(refreshUnSync: false));
+                  if (s.isTelegram && context.mounted) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (context) => const TelegramRoute()),
+                    );
+                  }
                 },
               ),
           ],
@@ -168,6 +179,22 @@ class _EditStorageRouteState extends State<EditStorageRoute> {
         break;
       case Drive.nfs:
         form = NFSForm(initialFields: initial, onSavedFields: _onSaved);
+        break;
+      case Drive.telegram:
+        // Telegram se configura en su propia pantalla (token y Chat ID
+        // van al almacén seguro, no a este formulario).
+        form = Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const TelegramRoute()),
+            ),
+            icon: const Icon(Icons.send_outlined),
+            label: Text(l10n.telegram),
+          ),
+        );
         break;
     }
     return Scaffold(

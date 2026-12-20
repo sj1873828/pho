@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:path/path.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -11,6 +12,42 @@ List<T> sortByDateDesc<T>(List<T> items, DateTime Function(T) dateOf) {
   final sorted = List<T>.of(items);
   sorted.sort((a, b) => dateOf(b).compareTo(dateOf(a)));
   return sorted;
+}
+
+String _capitalize(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Fecha completa: es «Lunes, 30 de Noviembre» (con año: «... de 2026»),
+/// en «Monday, 30 November», zh «11月30日 星期一».
+String wdFullDate(DateTime date, String localeCode, {bool year = false}) {
+  if (localeCode == 'zh') {
+    final base = DateFormat('M月d日 EEEE', 'zh').format(date);
+    return year ? '${date.year}年$base' : base;
+  }
+  final weekday = _capitalize(DateFormat('EEEE', localeCode).format(date));
+  final month = _capitalize(DateFormat('MMMM', localeCode).format(date));
+  if (localeCode == 'es') {
+    return year
+        ? '$weekday, ${date.day} de $month de ${date.year}'
+        : '$weekday, ${date.day} de $month';
+  }
+  return year
+      ? '$weekday, ${date.day} $month ${date.year}'
+      : '$weekday, ${date.day} $month';
+}
+
+/// Nombre completo del mes con mayúscula inicial: es «Noviembre».
+String wdMonthName(DateTime date, String localeCode) {
+  if (localeCode == 'zh') return DateFormat('M月', 'zh').format(date);
+  return _capitalize(DateFormat('MMMM', localeCode).format(date));
+}
+
+/// Mes y año con mayúscula inicial: es «Noviembre 2026».
+String wdMonthYear(DateTime date, String localeCode) {
+  if (localeCode == 'zh') {
+    return DateFormat('yyyy年M月', 'zh').format(date);
+  }
+  return _capitalize(DateFormat('MMMM yyyy', localeCode).format(date));
 }
 
 bool isVideoByPath(String path) {

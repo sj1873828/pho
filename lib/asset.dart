@@ -69,6 +69,16 @@ class Asset extends ImageProvider<Asset> {
     return hasLocal;
   }
 
+  /// Cifrado en el almacenamiento: el servidor Go añade la extensión
+  /// «.aes» al nombre (también se acepta «.enc» por si viene de fuera).
+  bool get isEncrypted {
+    final p = hasRemote
+        ? remote!.path
+        : (local?.title ?? localTitle ?? '');
+    final lower = p.toLowerCase();
+    return lower.endsWith('.aes') || lower.endsWith('.enc');
+  }
+
   bool hasGotTitle() {
     return localTitle != null;
   }
