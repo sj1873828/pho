@@ -856,4 +856,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get telegramNoHistoryHint => "Only photos and videos you upload to Telegram from the app will appear here, with their thumbnail.";
 
+
+  @override
+  String get telegramDiagEntries => "Entries in the index";
+
+  @override
+  String get telegramDiagPreviews => "Previews on this device";
+
+  @override
+  String get telegramDiagRegenerating => "regenerating previews…";
 }
