@@ -1,120 +1,124 @@
+> **Fork:** este repositorio es un fork del código original [fregie/pho](https://github.com/fregie/pho), realizado el 20 de diciembre de 2026. Sobre el original se ha añadido la traducción completa al español y se ha eliminado cualquier telemetría, analítica, informes de fallos, comprobación de actualizaciones y configuración remota: la aplicación solo se conecta con el almacenamiento que configure el usuario.
+>
+> — Ángel
+
 <br/><br/><p align="center">
 <img src="assets/icon/pho_icon.png" width="150">
 </p>
 <h3 align="center">
-Pho - 一个用于查看和上传照片的无服务端应用
+Pho - una aplicación sin servidor para ver y subir fotos
 </h3>
 <p align="center">
   <img src="https://github.com/fregie/pho/actions/workflows/go_test.yml/badge.svg">
 </p>
 <p align="center">
-  <a href="README.md">中文</a> | <a href="README_EN.md">English</a>
+  <a href="README.md">Español</a> | <a href="README_EN.md">English</a>
 </p>
 
-### 安装
+### Instalación
 
-**开源版**（仅 Android APK）：
-- [下载 APK](https://github.com/fregie/pho/releases) — 仅含 SMB / WebDAV / NFS，无 Pro 功能
+**Versión de código abierto** (solo APK de Android):
+- [Descargar APK](https://github.com/fregie/pho/releases) — solo SMB / WebDAV / NFS, sin funciones Pro
 
-**Pro 版**（含全部功能，需付费）：
-- [App Store](https://apps.apple.com/cn/app/pho-%E5%90%8C%E6%AD%A5%E7%85%A7%E7%89%87%E5%88%B0nas-%E7%BD%91%E7%9B%98/id6451428709) — iOS 版，支持 AES 加密、并行上传、筛选器、百度网盘等
-- [Google Play](https://play.google.com/store/apps/details?id=com.fregie.pho) — Android 版，支持 AES 加密、并行上传、筛选器、百度网盘等
+**Versión Pro** (todas las funciones, de pago):
+- [App Store](https://apps.apple.com/cn/app/pho-%E5%90%8C%E6%AD%A5%E7%85%A7%E7%89%87%E5%88%B0nas-%E7%BD%91%E7%9B%98/id6451428709) — versión iOS, con cifrado AES, subida en paralelo, filtros, Baidu Netdisk, etc.
+- [Google Play](https://play.google.com/store/apps/details?id=com.fregie.pho) — versión Android, con cifrado AES, subida en paralelo, filtros, Baidu Netdisk, etc.
 
-> 开源仓库仅提供 APK 下载。iOS 用户请前往 App Store、Android 用户请前往 Google Play 下载 Pro 版（支持免费试用基础功能后购买 Pro）。
+> El repositorio de código abierto solo ofrece la descarga de la APK. Los usuarios de iOS deben ir a la App Store y los de Android a Google Play para descargar la versión Pro (permite probar gratis las funciones básicas antes de comprar la Pro).
 
-### 介绍
-该应用的目的是替代手机上的自带相册应用,并且能够将照片同步到网络储存.  
-功能简单,只是用于查看照片以及同步照片到网络储存.试图做到优秀的体验.
+### Presentación
+El objetivo de esta aplicación es sustituir la galería de fotos que trae el teléfono y poder sincronizar las fotos con un almacenamiento en red.
+Su función es sencilla: ver fotos y sincronizarlas con el almacenamiento en red, buscando una experiencia excelente.
 
-### 功能
-* 本地照片查看
-* 云端照片查看
-* 增量同步照片到云端
-* 后台定期同步
-* 无数据库,无服务端
-* 以时间组织云端存储的目录结构
+### Funciones
+* Ver fotos locales
+* Ver fotos en la nube
+* Sincronización incremental de fotos a la nube
+* Sincronización periódica en segundo plano
+* Sin base de datos, sin servidor
+* Estructura de carpetas del almacenamiento en la nube organizada por fecha
 
-### 支持的网络储存
+### Almacenamiento en red compatible
 - [x] Samba
-- [x] Webdav
+- [x] WebDAV
 - [x] NFS
-- [ ] 阿里网盘
-- [ ] oneDrive
-- [ ] google drive
-- [ ] google photo
+- [ ] Aliyun Drive
+- [ ] OneDrive
+- [ ] Google Drive
+- [ ] Google Photos
 
-### 与 Pro 版本差异
-本仓库为 Pho 开源版,仅包含核心的照片查看与同步功能.以下功能仅在 Pro 版本中提供(未开源):
+### Diferencias con la versión Pro
+Este repositorio es la versión de código abierto de Pho y solo incluye las funciones esenciales de visualización y sincronización de fotos. Las siguientes funciones solo están en la versión Pro (no son de código abierto):
 
-- AES 加密上传(支持 AES-128-CFB 与 AES-256-GCM,加密视频支持 Range 播放)
-- 并行上传调优(多文件并发上传)
-- 文件筛选器(按类型/日期等条件过滤同步)
-- 目录结构配置(可选 `YYYY/MM/DD` 或 `YYYYMMDD` 组织方式)
-- 主题色自定义
-- 百度网盘支持
+- Subida con cifrado AES (AES-128-CFB y AES-256-GCM, reproducción de vídeo cifrado con Range)
+- Ajuste de subida en paralelo (varios archivos a la vez)
+- Filtro de archivos (filtrar la sincronización por tipo, fecha, etc.)
+- Configuración de la estructura de carpetas (organización `YYYY/MM/DD` o `YYYYMMDD`)
+- Color de tema personalizado
+- Compatibilidad con Baidu Netdisk
 
-开源版仅支持 Samba / WebDAV / NFS 三种网络储存.
+La versión de código abierto solo admite tres tipos de almacenamiento en red: Samba, WebDAV y NFS.
 
-Pro 版在 App Store 和 Google Play 提供： [App Store](https://apps.apple.com/cn/app/id6451428709) / [Google Play](https://play.google.com/store/apps/details?id=com.fregie.pho)
+La versión Pro está en la App Store y en Google Play: [App Store](https://apps.apple.com/cn/app/id6451428709) / [Google Play](https://play.google.com/store/apps/details?id=com.fregie.pho)
 
-### Screenshots
+### Capturas de pantalla
 <p align="left">
-<img src="assets/screenshot/screenshot_local.png" width="220" alt="本地相册">
-<img src="assets/screenshot/screenshot_cloud.png" width="220" alt="云端相册">
-<img src="assets/screenshot/screenshot_sync.png" width="220" alt="同步页面">
-<img src="assets/screenshot/screenshot_view.png" width="220" alt="照片查看">
+<img src="assets/screenshot/screenshot_local.png" width="220" alt="Galería local">
+<img src="assets/screenshot/screenshot_cloud.png" width="220" alt="Galería en la nube">
+<img src="assets/screenshot/screenshot_sync.png" width="220" alt="Página de sincronización">
+<img src="assets/screenshot/screenshot_view.png" width="220" alt="Ver foto">
 </p>
 
-### roadmap
-- [x] 支持放大/缩小图片
-- [x] 支持上传/浏览视频
-- [x] 支持NFS
-- [x] 支持IOS端
-- [ ] 支持desktop端
-- [x] 支持中文
+### Hoja de ruta
+- [x] Ampliar y reducir imágenes
+- [x] Subir y ver vídeos
+- [x] Compatibilidad con NFS
+- [x] Compatibilidad con iOS
+- [ ] Compatibilidad con escritorio
+- [x] Compatibilidad con chino
+- [x] Compatibilidad con español
 
-### 构建
-#### 环境要求
+### Compilación
+#### Requisitos
 - Flutter: 3.41.4 (stable), Dart: 3.11.1
 - Go: 1.25 (toolchain go1.25.4)
 - JDK: 17
 - Android SDK: compileSdk 36
-- Android NDK: 用于构建嵌入式 Go 服务端 (gomobile bind)
-- protoc + 插件: protoc-gen-go@v1.27.1, protoc-gen-go-grpc@v1.1.0, protoc_plugin@21.1.2 (Dart)
+- Android NDK: para compilar el servidor Go incrustado (gomobile bind)
+- protoc + complementos: protoc-gen-go@v1.27.1, protoc-gen-go-grpc@v1.1.0, protoc_plugin@21.1.2 (Dart)
 
-#### 构建步骤
+#### Pasos de compilación
 ```bash
-# 1. 生成 protobuf 代码 (Go + Dart stubs)
-make prebuild      # 安装 protoc 插件
+# 1. Generar el código protobuf (Go + Dart)
+make prebuild      # instalar los complementos de protoc
 make protobuf
 
-# 2. 构建嵌入式 Go 服务端
-make server-aar     # Android: android/app/libs/server.aar (需 gomobile)
+# 2. Compilar el servidor Go incrustado
+make server-aar     # Android: android/app/libs/server.aar (necesita gomobile)
 make server-ios     # iOS: ios/Frameworks/RUN.xcframework
 make server-linux   # Linux: linux/lib/run.so
 make server-windows # Windows: windows/lib/run.dll
 
-# 3. 构建 Flutter 应用
-make apk           # Android APK
-make ipa           # iOS IPA
+# 3. Compilar la aplicación Flutter
+make apk           # APK de Android
+make ipa           # IPA de iOS
 
-# 4. 运行测试 (需要 Docker 用于 SMB/WebDAV/NFS 测试容器)
+# 4. Ejecutar las pruebas (necesita Docker para los contenedores de prueba SMB/WebDAV/NFS)
 make test
 ```
 
-> 注: `flutter run` 不会自动构建 `android/app/libs/server.aar`,需先执行 `make server-aar`,否则 Go 服务端无法启动.
+> Nota: `flutter run` no compila automáticamente `android/app/libs/server.aar`; hay que ejecutar antes `make server-aar`, o el servidor Go no podrá arrancar.
 
-### Contribute
-感谢各位的积极反馈
+### Contribuir
+Gracias por todos los comentarios positivos.
 
-给本项目提需求的还不少,但是我一个人精力有限,如果你有兴趣,欢迎加入.
+Hay bastantes peticiones para este proyecto, pero una sola persona tiene la energía limitada; si te interesa, eres bienvenido a participar.
 
-可以在issue中回复沟通,帮忙一起做一些功能,提出你的pull request.
+Puedes responder en un issue para hablar, ayudar con alguna función o enviar tu pull request.
 
-### 文件储存逻辑
-本着尽可能简单的逻辑来储存文件,以时间为目录结构,以文件名为文件名储存源文件.在根目录创建一个`.thumbnail`目录来储存生成的缩略图,缩略图的目录结构与源文件相同.  
-你可以随时以其他形式利用你备份上去的照片,而不用依赖此app.
-目录结构示意图:
+### Lógica de almacenamiento de archivos
+Con la lógica más sencilla posible: la estructura de carpetas es por fecha y el nombre de archivo es el del archivo original, guardado en la carpeta raíz. Así puedes aprovechar las fotos que has subido de la forma más sencilla, sin depender de esta aplicación.
+Esquema de la estructura de carpetas:
 ```bash
 ├── 2022
 │   ├── 07
@@ -146,6 +150,6 @@ make test
 ```
 
 
-### Star History
+### Historial de estrellas
 
 [![Star History Chart](https://api.star-history.com/svg?repos=fregie/pho&type=Date)](https://star-history.com/#fregie/pho&Date)
