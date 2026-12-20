@@ -247,7 +247,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '设置';
 
   @override
-  String get desktopStorageSettingDesc => '设置网络储存来浏览你用Pho备份的照片';
+  String get desktopStorageSettingDesc => '设置网络储存来浏览你用wdFotos备份的照片';
 
   @override
   String get zoomIn => '放大视图';
@@ -314,7 +314,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refreshUnsynchronizedPhotos => '刷新未同步照片';
 
   @override
-  String get onboardingWelcome => '欢迎使用 Pho';
+  String get onboardingWelcome => '欢迎使用 wdFotos';
 
   @override
   String get onboardingWelcomeDesc => '你的无服务端照片同步工具';
@@ -344,7 +344,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardingPermissionTitle => '需要相册访问权限';
 
   @override
-  String get onboardingPermissionDesc => 'Pho 需要访问你的相册以浏览和同步照片';
+  String get onboardingPermissionDesc => 'wdFotos 需要访问你的相册以浏览和同步照片';
 
   @override
   String get onboardingGrantPermission => '授予权限';
@@ -423,13 +423,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backgroundRefreshDisabledDesc =>
-      '后台同步将无法触发。请到 设置 -> Pho 开启后台 App 刷新，再到 设置 -> 通用 -> 后台 App 刷新 确认全局开启';
+      '后台同步将无法触发。请到 设置 -> wdFotos 开启后台 App 刷新，再到 设置 -> 通用 -> 后台 App 刷新 确认全局开启';
 
   @override
-  String get backgroundRefreshDisabledAction => '打开 Pho 设置';
+  String get backgroundRefreshDisabledAction => '打开 wdFotos 设置';
 
   @override
-  String get bgSyncSuccessNotificationTitle => 'Pho 后台同步';
+  String get bgSyncSuccessNotificationTitle => 'wdFotos 后台同步';
 
   @override
   String bgSyncSuccessNotificationBody(int count) {
@@ -455,4 +455,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notImplemented => '未实现';
+  @override
+  String get viewMode => "观看模式";
+  @override
+  String get viewModeMobile => "手机";
+  @override
+  String get viewModeTv => "Android TV";
+  @override
+  String get notifications => "通知";
+  @override
+  String get notificationsDesc => "在通知中显示同步进度";
+  @override
+  String get gridColumnsLocal => "每行图片数（本地）";
+  @override
+  String get gridColumnsCloud => "每行图片数（云端）";
+  @override
+  String get exportConfig => "导出当前配置";
+  @override
+  String get importConfig => "导入配置";
+  @override
+  String get exportConfigDesc => "将设置、云存储和路径保存到 JSON 文件。包含密码：请妥善保管";
+  @override
+  String get exportConfigDone => "配置已导出";
+  @override
+  String get importConfigDone => "配置已导入";
+  @override
+  String get storages => "存储";
+  @override
+  String get addStorage => "添加存储";
+  @override
+  String get defaultStorage => "默认";
+  @override
+  String get setAsDefault => "设为默认";
+  @override
+  String get storageName => "名称";
+  @override
+  String get viewStorage => "正在显示的云";
+  @override
+  String get syncSettings => "同步设置";
+  @override
+  String get syncingNotification => "正在同步照片";
+  @override
+  String get syncCompleteNotification => "同步完成";
+  @override
+  String get deleteStorage => "删除存储";
+  @override
+  String get editStorage => "编辑存储";
+  @override
+  String get urlWithRootPath => "URL（可包含根路径，例如 https://server:5005/photos）";
 }

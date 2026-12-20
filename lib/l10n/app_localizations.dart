@@ -577,7 +577,7 @@ abstract class AppLocalizations {
   /// No description provided for @desktopStorageSettingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Set up network storage to browse the photos you\'ve backed up using Pho'**
+  /// **'Set up network storage to browse the photos you\'ve backed up using wdFotos'**
   String get desktopStorageSettingDesc;
 
   /// No description provided for @zoomIn.
@@ -709,7 +709,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingWelcome.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Pho'**
+  /// **'Welcome to wdFotos'**
   String get onboardingWelcome;
 
   /// No description provided for @onboardingWelcomeDesc.
@@ -769,7 +769,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingPermissionDesc.
   ///
   /// In en, this message translates to:
-  /// **'Pho needs access to your photo library to browse and sync photos'**
+  /// **'wdFotos needs access to your photo library to browse and sync photos'**
   String get onboardingPermissionDesc;
 
   /// No description provided for @onboardingGrantPermission.
@@ -913,19 +913,19 @@ abstract class AppLocalizations {
   /// No description provided for @backgroundRefreshDisabledDesc.
   ///
   /// In en, this message translates to:
-  /// **'Background sync cannot be triggered. Please go to Settings -> Pho to enable Background App Refresh, then go to Settings -> General -> Background App Refresh to confirm it\'s enabled globally'**
+  /// **'Background sync cannot be triggered. Please go to Settings -> wdFotos to enable Background App Refresh, then go to Settings -> General -> Background App Refresh to confirm it\'s enabled globally'**
   String get backgroundRefreshDisabledDesc;
 
   /// No description provided for @backgroundRefreshDisabledAction.
   ///
   /// In en, this message translates to:
-  /// **'Open Pho Settings'**
+  /// **'Open wdFotos Settings'**
   String get backgroundRefreshDisabledAction;
 
   /// No description provided for @bgSyncSuccessNotificationTitle.
   ///
   /// In en, this message translates to:
-  /// **'Pho Background Sync'**
+  /// **'wdFotos Background Sync'**
   String get bgSyncSuccessNotificationTitle;
 
   /// No description provided for @bgSyncSuccessNotificationBody.
@@ -949,6 +949,30 @@ abstract class AppLocalizations {
   String get skipTlsWarning;
 
   String get notImplemented;
+  String get viewMode;
+  String get viewModeMobile;
+  String get viewModeTv;
+  String get notifications;
+  String get notificationsDesc;
+  String get gridColumnsLocal;
+  String get gridColumnsCloud;
+  String get exportConfig;
+  String get importConfig;
+  String get exportConfigDesc;
+  String get exportConfigDone;
+  String get importConfigDone;
+  String get storages;
+  String get addStorage;
+  String get defaultStorage;
+  String get setAsDefault;
+  String get storageName;
+  String get viewStorage;
+  String get syncSettings;
+  String get syncingNotification;
+  String get syncCompleteNotification;
+  String get deleteStorage;
+  String get editStorage;
+  String get urlWithRootPath;
 }
 
 class _AppLocalizationsDelegate

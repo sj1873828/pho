@@ -252,7 +252,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopStorageSettingDesc =>
-      'Set up network storage to browse the photos you\'ve backed up using Pho';
+      'Set up network storage to browse the photos you\'ve backed up using wdFotos';
 
   @override
   String get zoomIn => 'Zoom in';
@@ -322,7 +322,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshUnsynchronizedPhotos => 'Refresh unsynchronized photos';
 
   @override
-  String get onboardingWelcome => 'Welcome to Pho';
+  String get onboardingWelcome => 'Welcome to wdFotos';
 
   @override
   String get onboardingWelcomeDesc => 'Your serverless photo sync tool';
@@ -355,7 +355,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingPermissionDesc =>
-      'Pho needs access to your photo library to browse and sync photos';
+      'wdFotos needs access to your photo library to browse and sync photos';
 
   @override
   String get onboardingGrantPermission => 'Grant permission';
@@ -436,13 +436,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backgroundRefreshDisabledDesc =>
-      'Background sync cannot be triggered. Please go to Settings -> Pho to enable Background App Refresh, then go to Settings -> General -> Background App Refresh to confirm it\'s enabled globally';
+      'Background sync cannot be triggered. Please go to Settings -> wdFotos to enable Background App Refresh, then go to Settings -> General -> Background App Refresh to confirm it\'s enabled globally';
 
   @override
-  String get backgroundRefreshDisabledAction => 'Open Pho Settings';
+  String get backgroundRefreshDisabledAction => 'Open wdFotos Settings';
 
   @override
-  String get bgSyncSuccessNotificationTitle => 'Pho Background Sync';
+  String get bgSyncSuccessNotificationTitle => 'wdFotos Background Sync';
 
   @override
   String bgSyncSuccessNotificationBody(int count) {
@@ -468,4 +468,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notImplemented => 'Not implemented';
+  @override
+  String get viewMode => "Viewing mode";
+  @override
+  String get viewModeMobile => "Mobile";
+  @override
+  String get viewModeTv => "Android TV";
+  @override
+  String get notifications => "Notifications";
+  @override
+  String get notificationsDesc => "Show sync progress in a notification";
+  @override
+  String get gridColumnsLocal => "Images across (Local)";
+  @override
+  String get gridColumnsCloud => "Images across (Cloud)";
+  @override
+  String get exportConfig => "Export current configuration";
+  @override
+  String get importConfig => "Import configuration";
+  @override
+  String get exportConfigDesc => "Saves settings, clouds and paths to a JSON file. Includes passwords: keep it somewhere safe";
+  @override
+  String get exportConfigDone => "Configuration exported";
+  @override
+  String get importConfigDone => "Configuration imported";
+  @override
+  String get storages => "Storages";
+  @override
+  String get addStorage => "Add storage";
+  @override
+  String get defaultStorage => "Default";
+  @override
+  String get setAsDefault => "Use as default";
+  @override
+  String get storageName => "Name";
+  @override
+  String get viewStorage => "Cloud being shown";
+  @override
+  String get syncSettings => "Sync settings";
+  @override
+  String get syncingNotification => "Syncing photos";
+  @override
+  String get syncCompleteNotification => "Sync finished";
+  @override
+  String get deleteStorage => "Delete storage";
+  @override
+  String get editStorage => "Edit storage";
+  @override
+  String get urlWithRootPath => "URL (may include the root path, e.g. https://server:5005/photos)";
 }

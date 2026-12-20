@@ -246,7 +246,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settings => 'Ajustes';
 
   @override
-  String get desktopStorageSettingDesc => 'Configura el almacenamiento en red para ver las fotos que has guardado con Pho';
+  String get desktopStorageSettingDesc => 'Configura el almacenamiento en red para ver las fotos que has guardado con wdFotos';
 
   @override
   String get zoomIn => 'Acercar';
@@ -312,7 +312,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get refreshUnsynchronizedPhotos => 'Actualizar fotos sin sincronizar';
 
   @override
-  String get onboardingWelcome => 'Bienvenido a Pho';
+  String get onboardingWelcome => 'Bienvenido a wdFotos';
 
   @override
   String get onboardingWelcomeDesc => 'Tu herramienta de sincronización de fotos sin servidor';
@@ -342,7 +342,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get onboardingPermissionTitle => 'Se necesita acceso a las fotos';
 
   @override
-  String get onboardingPermissionDesc => 'Pho necesita acceso a tu fototeca para ver y sincronizar fotos';
+  String get onboardingPermissionDesc => 'wdFotos necesita acceso a tu fototeca para ver y sincronizar fotos';
 
   @override
   String get onboardingGrantPermission => 'Conceder permiso';
@@ -420,13 +420,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get backgroundRefreshDisabledTitle => 'La actualización en segundo plano está desactivada';
 
   @override
-  String get backgroundRefreshDisabledDesc => 'No se puede iniciar la sincronización en segundo plano. Ve a Ajustes -> Pho para activar la actualización en segundo plano y después a Ajustes -> General -> Actualización en segundo plano para confirmar que está activada en general';
+  String get backgroundRefreshDisabledDesc => 'No se puede iniciar la sincronización en segundo plano. Ve a Ajustes -> wdFotos para activar la actualización en segundo plano y después a Ajustes -> General -> Actualización en segundo plano para confirmar que está activada en general';
 
   @override
-  String get backgroundRefreshDisabledAction => 'Abrir ajustes de Pho';
+  String get backgroundRefreshDisabledAction => 'Abrir ajustes de wdFotos';
 
   @override
-  String get bgSyncSuccessNotificationTitle => 'Sincronización en segundo plano de Pho';
+  String get bgSyncSuccessNotificationTitle => 'Sincronización en segundo plano de wdFotos';
 
   @override
   String bgSyncSuccessNotificationBody(int count) {
@@ -453,4 +453,52 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get notImplemented => 'No implementado';
 
+  @override
+  String get viewMode => "Modo de visionado";
+  @override
+  String get viewModeMobile => "Móvil";
+  @override
+  String get viewModeTv => "Android TV";
+  @override
+  String get notifications => "Notificaciones";
+  @override
+  String get notificationsDesc => "Mostrar el progreso de la sincronización en una notificación";
+  @override
+  String get gridColumnsLocal => "Imágenes en el ancho (Local)";
+  @override
+  String get gridColumnsCloud => "Imágenes en el ancho (Nube)";
+  @override
+  String get exportConfig => "Exportar configuración actual";
+  @override
+  String get importConfig => "Importar configuración";
+  @override
+  String get exportConfigDesc => "Guarda ajustes, nubes y rutas en un archivo JSON. Incluye contraseñas: guárdalo en un lugar seguro";
+  @override
+  String get exportConfigDone => "Configuración exportada";
+  @override
+  String get importConfigDone => "Configuración importada";
+  @override
+  String get storages => "Almacenamientos";
+  @override
+  String get addStorage => "Añadir almacenamiento";
+  @override
+  String get defaultStorage => "Predeterminada";
+  @override
+  String get setAsDefault => "Usar como predeterminada";
+  @override
+  String get storageName => "Nombre";
+  @override
+  String get viewStorage => "Nube que se muestra";
+  @override
+  String get syncSettings => "Ajustes de sincronización";
+  @override
+  String get syncingNotification => "Sincronizando fotos";
+  @override
+  String get syncCompleteNotification => "Sincronización terminada";
+  @override
+  String get deleteStorage => "Eliminar almacenamiento";
+  @override
+  String get editStorage => "Editar almacenamiento";
+  @override
+  String get urlWithRootPath => "URL (puede incluir la ruta raíz, p. ej. https://servidor:5005/fotos)";
 }
