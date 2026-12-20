@@ -7,6 +7,7 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/l10n/app_localizations.dart';
 import 'package:img_syncer/settings_route.dart';
 import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/swipe_route.dart';
 import 'package:img_syncer/util.dart';
 import 'package:img_syncer/wdfotos_data.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
@@ -512,10 +513,18 @@ class _HomeBodyState extends State<HomeBody> {
                             builder: (_) => const SettingsRoute()));
                   } else if (v == 'album') {
                     _createAlbum();
+                  } else if (v == 'swipe') {
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => SwipeRoute(
+                                source: SwipeSource.local, assets: all)));
                   }
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'album', child: Text(l10n.newAlbum)),
+                  PopupMenuItem(
+                      value: 'swipe', child: Text(l10n.swipeDelete)),
                   PopupMenuItem(
                       value: 'settings', child: Text(l10n.settings)),
                 ],
@@ -677,8 +686,33 @@ class AlbumRoute extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(album.name)),
+      appBar: AppBar(
+        title: Text(album.name),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) {
+              if (v == 'swipe') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SwipeRoute(
+                      source: SwipeSource.local,
+                      assets: assets,
+                      title: '${l10n.swipeDelete} · ${album.name}',
+                    ),
+                  ),
+                );
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'swipe', child: Text(l10n.swipeDelete)),
+            ],
+          ),
+        ],
+      ),
       body: GridView.builder(
         padding: const EdgeInsets.all(8),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
