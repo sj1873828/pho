@@ -1119,6 +1119,19 @@ abstract class AppLocalizations {
   String get telegramSessionClosed;
   String get telegramWaitCode;
   String get telegramWaitPassword;
+  String get telegramDestination;
+  String get telegramSearchDestination;
+  String get telegramSavedMessages;
+  String get telegramKindGroup;
+  String get telegramKindChannel;
+  String get telegramKindPrivate;
+  String get exportFullBackup;
+  String get exportFullBackupDesc;
+  String get importFullBackup;
+  String get importFullBackupDesc;
+  String get backupPassword;
+  String get backupWarning;
+  String get backupFailed;
   String get sectionsView;
 }
 
