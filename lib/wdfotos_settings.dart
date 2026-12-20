@@ -94,8 +94,24 @@ class WdFotosSettings {
   static String telegramChatId = '';
   static String telegramWebDavPassword = '';
 
-  static bool get telegramConfigured =>
+  // Cliente de cuenta Telegram (TDLib): api_id/api_hash/teléfono solo
+  // en SecureStore; en memoria mientras la app corre. Con sesión
+  // iniciada se sube hasta 2 GB, sin el límite de 50 MB del bot.
+  static String telegramApiId = '';
+  static String telegramApiHash = '';
+  static String telegramPhone = '';
+
+  static bool get telegramBotConfigured =>
       telegramToken.isNotEmpty && telegramChatId.isNotEmpty;
+
+  static bool get telegramClientConfigured =>
+      telegramApiId.isNotEmpty &&
+      telegramApiHash.isNotEmpty &&
+      telegramPhone.isNotEmpty;
+
+  /// La nube Telegram está disponible con bot o con cuenta cliente.
+  static bool get telegramConfigured =>
+      telegramBotConfigured || telegramClientConfigured;
 
   static CloudStorageConfig? get telegramStorage {
     for (final s in storages) {
@@ -133,7 +149,7 @@ class WdFotosSettings {
     settingModel.syncFromDate = prefs.getString('wd_sync_from') ?? '';
     settingModel.syncToDate = prefs.getString('wd_sync_to') ?? '';
     settingModel.localViewStyle =
-        prefs.getString('wd_view_style_local') ?? 'grid';
+        prefs.getString('wd_view_style_local') ?? 'sections';
     settingModel.cloudViewStyle =
         prefs.getString('wd_view_style_cloud') ?? 'grid';
     final theme = prefs.getString('wd_theme');
@@ -188,6 +204,9 @@ class WdFotosSettings {
     telegramChatId = await SecureStore.read(SecureStore.telegramChatId);
     telegramWebDavPassword =
         await SecureStore.read(SecureStore.telegramWebDavPassword);
+    telegramApiId = await SecureStore.read(SecureStore.telegramApiId);
+    telegramApiHash = await SecureStore.read(SecureStore.telegramApiHash);
+    telegramPhone = await SecureStore.read(SecureStore.telegramPhone);
     _ensureTelegramEntry();
     final secureEncPw =
         await SecureStore.read(SecureStore.encryptionPassword);
@@ -232,6 +251,30 @@ class WdFotosSettings {
     } else {
       existing.fields = fields;
     }
+  }
+
+  /// Guarda las credenciales del cliente de cuenta Telegram solo en
+  /// el almacén seguro del dispositivo.
+  static Future<void> saveTelegramClientConfig({
+    required String apiId,
+    required String apiHash,
+    required String phone,
+  }) async {
+    telegramApiId = apiId.trim();
+    telegramApiHash = apiHash.trim();
+    telegramPhone = phone.trim();
+    await SecureStore.write(SecureStore.telegramApiId, telegramApiId);
+    await SecureStore.write(SecureStore.telegramApiHash, telegramApiHash);
+    await SecureStore.write(SecureStore.telegramPhone, telegramPhone);
+    final prefs = await SharedPreferences.getInstance();
+    _ensureTelegramEntry();
+    if (telegramConfigured) {
+      defaultStorageId ??= telegramStorageId;
+      viewStorageId ??= telegramStorageId;
+      settingModel.setRemoteStorageSetted(true);
+    }
+    await _saveStorages(prefs);
+    settingModel.notifySettingsChanged();
   }
 
   static Future<void> saveTelegramConfig({
@@ -562,7 +605,7 @@ class WdFotosSettings {
     final data = <String, dynamic>{
       'app': 'wdFotos',
       'configVersion': 1,
-      'appVersion': '1.0.1',
+      'appVersion': '1.0.2',
       'viewMode': settingModel.viewMode,
       'localColumns': settingModel.localColumns,
       'cloudColumns': settingModel.cloudColumns,
