@@ -14,6 +14,13 @@ import android.provider.MediaStore
 
 import android.content.Intent
 import java.io.File
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 
 
 class MainActivity : FlutterActivity() {
@@ -34,6 +41,71 @@ class MainActivity : FlutterActivity() {
         result.notImplemented()
       }
     }
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.img_syncer/notifications").setMethodCallHandler {
+        call, result ->
+      when (call.method) {
+        "requestAuthorization" -> {
+          if (Build.VERSION.SDK_INT >= 33 &&
+              checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
+          }
+          result.success(true)
+        }
+        "checkAuthorizationStatus" -> {
+          result.success(NotificationManagerCompat.from(this).areNotificationsEnabled())
+        }
+        "sendLocalNotification" -> {
+          showNotification(call.argument<String>("title") ?: "wdFotos",
+              call.argument<String>("body") ?: "", 0, 0, false)
+          result.success(null)
+        }
+        "showSyncProgress" -> {
+          showNotification(call.argument<String>("title") ?: "wdFotos",
+              call.argument<String>("body") ?: "",
+              call.argument<Int>("progress") ?: 0,
+              call.argument<Int>("max") ?: 0, true)
+          result.success(null)
+        }
+        "cancelSyncProgress" -> {
+          NotificationManagerCompat.from(this).cancel(SYNC_NOTIFICATION_ID)
+          result.success(null)
+        }
+        "isTv" -> {
+          val uiMode = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+          result.success(uiMode == Configuration.UI_MODE_TYPE_TELEVISION)
+        }
+        else -> result.notImplemented()
+      }
+    }
+  }
+
+  private fun showNotification(title: String, body: String, progress: Int, max: Int, ongoing: Boolean) {
+    val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = NotificationChannel("wdfotos_sync", "wdFotos",
+          NotificationManager.IMPORTANCE_LOW)
+      manager.createNotificationChannel(channel)
+    }
+    val builder = NotificationCompat.Builder(this, "wdfotos_sync")
+        .setSmallIcon(android.R.drawable.stat_notify_sync)
+        .setContentTitle(title)
+        .setContentText(body)
+        .setOngoing(ongoing)
+        .setOnlyAlertOnce(true)
+    if (max > 0) {
+      builder.setProgress(max, progress, false)
+    }
+    try {
+      NotificationManagerCompat.from(this).notify(
+          if (ongoing) SYNC_NOTIFICATION_ID else SYNC_NOTIFICATION_ID + 1,
+          builder.build())
+    } catch (e: SecurityException) {
+      // Sin permiso de notificaciones: la sincronización sigue sin avisos.
+    }
+  }
+
+  companion object {
+    private const val SYNC_NOTIFICATION_ID = 2001
   }
 
   private fun scanFile(path: String?, volumeName: String?, relativePath: String?, mimeType: String?) {

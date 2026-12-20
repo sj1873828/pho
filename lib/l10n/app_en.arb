@@ -78,7 +78,7 @@
   "failedTooMany": "Failed too many times,stop syncing",
   "refreshing": "Refreshing photos,please wait...",
   "settings": "Settings",
-  "desktopStorageSettingDesc": "Set up network storage to browse the photos you've backed up using Pho",
+  "desktopStorageSettingDesc": "Set up network storage to browse the photos you've backed up using wdFotos",
   "zoomIn": "Zoom in",
   "zoomOut": "Zoom out",
   "about": "About",
@@ -100,7 +100,7 @@
   "noLocalPhotos": "No photos found",
   "noCloudPhotos": "No cloud photos",
   "refreshUnsynchronizedPhotos": "Refresh unsynchronized photos",
-  "onboardingWelcome": "Welcome to Pho",
+  "onboardingWelcome": "Welcome to wdFotos",
   "onboardingWelcomeDesc": "Your serverless photo sync tool",
   "onboardingSyncTitle": "Sync to your storage",
   "onboardingSyncDesc": "Supports SMB, WebDAV and NFS. Photos organized by date automatically",
@@ -110,7 +110,7 @@
   "onboardingNext": "Next",
   "onboardingGetStarted": "Get Started",
   "onboardingPermissionTitle": "Photo access needed",
-  "onboardingPermissionDesc": "Pho needs access to your photo library to browse and sync photos",
+  "onboardingPermissionDesc": "wdFotos needs access to your photo library to browse and sync photos",
   "onboardingGrantPermission": "Grant permission",
   "onboardingLater": "Set up later",
   "onboardingStorageTitle": "Set up cloud storage (optional)",
@@ -134,16 +134,55 @@
   "iosBackgroundSyncDescription": "iOS background sync is automatically scheduled by the system when charging, no manual interval setting required",
   "notificationDenied": "Notification permission not granted, sync works but no alerts",
   "backgroundRefreshDisabledTitle": "Background App Refresh is off",
-  "backgroundRefreshDisabledDesc": "Background sync cannot be triggered. Please go to Settings -> Pho to enable Background App Refresh, then go to Settings -> General -> Background App Refresh to confirm it's enabled globally",
-  "backgroundRefreshDisabledAction": "Open Pho Settings",
-  "bgSyncSuccessNotificationTitle": "Pho Background Sync",
+  "backgroundRefreshDisabledDesc": "Background sync cannot be triggered. Please go to Settings -> wdFotos to enable Background App Refresh, then go to Settings -> General -> Background App Refresh to confirm it's enabled globally",
+  "backgroundRefreshDisabledAction": "Open wdFotos Settings",
+  "bgSyncSuccessNotificationTitle": "wdFotos Background Sync",
   "bgSyncSuccessNotificationBody": "Successfully synced {count} photos",
-  "@bgSyncSuccessNotificationBody": { "placeholders": { "count": { "type": "int" } } },
+  "@bgSyncSuccessNotificationBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "bgSyncSuccessNotificationBodyWithFailures": "Successfully synced {succeeded} photos ({failed} failed)",
-  "@bgSyncSuccessNotificationBodyWithFailures": { "placeholders": { "succeeded": { "type": "int" }, "failed": { "type": "int" } } },
+  "@bgSyncSuccessNotificationBodyWithFailures": {
+    "placeholders": {
+      "succeeded": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "log": "Log",
   "copiedToClipboard": "Copied to clipboard",
   "skipTlsVerification": "Skip TLS certificate verification",
   "skipTlsWarning": "⚠️ Skipping verification is a security risk",
-  "notImplemented": "Not implemented"
+  "notImplemented": "Not implemented",
+  "viewMode": "Viewing mode",
+  "viewModeMobile": "Mobile",
+  "viewModeTv": "Android TV",
+  "notifications": "Notifications",
+  "notificationsDesc": "Show sync progress in a notification",
+  "gridColumnsLocal": "Images across (Local)",
+  "gridColumnsCloud": "Images across (Cloud)",
+  "exportConfig": "Export current configuration",
+  "importConfig": "Import configuration",
+  "exportConfigDesc": "Saves settings, clouds and paths to a JSON file. Includes passwords: keep it somewhere safe",
+  "exportConfigDone": "Configuration exported",
+  "importConfigDone": "Configuration imported",
+  "storages": "Storages",
+  "addStorage": "Add storage",
+  "defaultStorage": "Default",
+  "setAsDefault": "Use as default",
+  "storageName": "Name",
+  "viewStorage": "Cloud being shown",
+  "syncSettings": "Sync settings",
+  "syncingNotification": "Syncing photos",
+  "syncCompleteNotification": "Sync finished",
+  "deleteStorage": "Delete storage",
+  "editStorage": "Edit storage",
+  "urlWithRootPath": "URL (may include the root path, e.g. https://server:5005/photos)"
 }

@@ -5,6 +5,7 @@ import 'package:img_syncer/sync_timer.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/storage/storage.dart';
 import 'package:img_syncer/util.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -42,6 +43,7 @@ class Global {
       storage = RemoteStorage("127.0.0.1", int.parse(ports[0]));
 
       final prefs = await SharedPreferences.getInstance();
+      await WdFotosSettings.load();
       if (isDesktop()) {
         final galleryColumCount = prefs.getInt("galleryColumCount");
         if (galleryColumCount != null) {

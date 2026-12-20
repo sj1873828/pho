@@ -22,6 +22,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
 import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/setting_storage_route.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
+import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -124,18 +126,25 @@ class GalleryBodyState extends State<GalleryBody>
         });
       }
     });
+    columCount = _columns;
+    if (settingModel.isTvMode && columCount < 6) columCount = 6;
     settingModel.addListener(_onSettingChanged);
   }
 
+  int get _columns => widget.useLocal
+      ? settingModel.localColumns
+      : settingModel.cloudColumns;
+
   void _onSettingChanged() {
-    if (settingModel.galleryColumCount != columCount) {
+    final target = settingModel.isTvMode && _columns < 6 ? 6 : _columns;
+    if (target != columCount) {
       _scrollController.animateTo(
         0,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
       );
       setState(() {
-        columCount = settingModel.galleryColumCount;
+        columCount = target;
       });
     }
   }
@@ -179,6 +188,7 @@ class GalleryBodyState extends State<GalleryBody>
     if (widget.useLocal) {
       assetModel.refreshLocal(false);
     } else {
+      await WdFotosSettings.applyView();
       assetModel.refreshRemote(false);
     }
     _isRefreshing = false;
@@ -517,48 +527,72 @@ class GalleryBodyState extends State<GalleryBody>
                         },
                       ),
                 MenuItemButton(
-                  onPressed: settingModel.galleryColumCount > 2
+                  onPressed: _columns > 2
                       ? () async {
-                          settingModel.setGalleryColumCount(
-                              settingModel.galleryColumCount - 1);
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setInt("galleryColumCount",
-                              settingModel.galleryColumCount);
+                          if (widget.useLocal) {
+                            await WdFotosSettings.setColumns(
+                                local: _columns - 1);
+                          } else {
+                            await WdFotosSettings.setColumns(
+                                cloud: _columns - 1);
+                          }
                         }
                       : null,
                   child: Text(l10n.zoomIn),
                 ),
                 MenuItemButton(
-                  onPressed: settingModel.galleryColumCount < 10
+                  onPressed: _columns < 10
                       ? () async {
-                          settingModel.setGalleryColumCount(
-                              settingModel.galleryColumCount + 1);
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setInt("galleryColumCount",
-                              settingModel.galleryColumCount);
+                          if (widget.useLocal) {
+                            await WdFotosSettings.setColumns(
+                                local: _columns + 1);
+                          } else {
+                            await WdFotosSettings.setColumns(
+                                cloud: _columns + 1);
+                          }
                         }
                       : null,
                   child: Text(l10n.zoomOut),
                 ),
+                if (!widget.useLocal &&
+                    WdFotosSettings.storages.isNotEmpty) ...[
+                  const Divider(),
+                  for (final s in WdFotosSettings.storages)
+                    MenuItemButton(
+                      leadingIcon: Icon(
+                        s.id == WdFotosSettings.defaultStorageId
+                            ? Icons.star
+                            : Icons.cloud_outlined,
+                      ),
+                      trailingIcon:
+                          s.id == WdFotosSettings.viewStorageId
+                              ? const Icon(Icons.check)
+                              : null,
+                      onPressed: () async {
+                        await WdFotosSettings.setView(s.id);
+                        await WdFotosSettings.applyView();
+                        eventBus.fire(
+                            RemoteRefreshEvent(refreshUnSync: false));
+                      },
+                      child: Text(s.name),
+                    ),
+                ],
               ],
             ),
           ],
           flexibleSpace: FlexibleSpaceBar(
-            centerTitle: true,
+            centerTitle: false,
+            titlePadding: const EdgeInsets.only(left: 16, bottom: 12),
             title: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 Container(
                   padding: const EdgeInsets.only(right: AppSpacing.xs),
-                  child: Image.asset(
-                    'assets/icon/pho_icon.png',
-                    width: 40,
-                    height: 40,
-                  ),
+                  child: const WdFotosIcon(size: 40),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Text(
-                  "Pho",
+                  "wdFotos",
                   // logo 保留专用手写字体 Sriracha-Regular
                   style: Theme.of(context)
                       .textTheme

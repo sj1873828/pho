@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:img_syncer/desktop/settings_route.dart';
 
 import 'package:img_syncer/gallery_body.dart';
+import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:provider/provider.dart';
@@ -57,15 +58,11 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
             child: Row(
               children: [
                 Container(
-                  child: Image.asset(
-                    'assets/icon/pho_icon.png',
-                    width: 40,
-                    height: 40,
-                  ),
+                  child: const WdFotosIcon(size: 40),
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  "Pho",
+                  "wdFotos",
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontFamily: "Sriracha-Regular",
                       ),
