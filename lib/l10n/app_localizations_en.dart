@@ -790,4 +790,67 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sectionsView => "Sections";
 
+  @override
+  String get telegramRecentChats50 => "50 most recently used channels, groups and users";
+  @override
+  String get telegramShowAllChats => "Show all";
+  @override
+  String get telegramShowAllChatsDesc => "Full list of channels, groups and chats (slower)";
+  @override
+  String get telegramPushWebDavIndex => "Upload index to WebDAV";
+  @override
+  String get telegramWebDavNotConfigured => "No WebDAV is configured for the Telegram index: fill in the WebDAV URL";
+  @override
+  String get telegramWebDavPushOk => "Index uploaded to WebDAV";
+  @override
+  String get telegramWebDavPushFailed => "Could not upload the index to WebDAV";
+  @override
+  String get telegramDownloading => "Downloading from Telegram";
+  @override
+  String get telegramDownloadUnavailable => "Could not download the original from Telegram";
+  @override
+  String get telegramDecryptFailed => "Could not decrypt: the encryption password does not match or the file is damaged";
+  @override
+  String get swipeDelete => "Swipe to delete";
+  @override
+  String get swipeKeep => "Keep";
+  @override
+  String get swipeUndo => "Undo";
+  @override
+  String get swipeHint => "Swipe left to delete, right to keep";
+  @override
+  String get swipeEmpty => "Nothing to review here";
+  @override
+  String swipeProgress(int current, int total) => "$current of $total";
+  @override
+  String swipeToDelete(int count) => "$count to delete";
+  @override
+  String swipeKept(int count) => "$count kept";
+  @override
+  String swipeSpaceToFree(String size) => "$size to free";
+  @override
+  String swipeConfirmTitle(int count) => "Delete $count items?";
+  @override
+  String swipeConfirmBody(String size) => "About $size will be freed. This cannot be undone.";
+  @override
+  String get swipeDiscardAndExit => "Exit without deleting";
+  @override
+  String swipeDeleteNow(int count) => "Delete $count";
+  @override
+  String get swipeDeleting => "Deleting…";
+  @override
+  String get swipeDoneTitle => "Review finished";
+  @override
+  String swipeMarkedSummary(int kept, int marked, String size) => "Kept: $kept · Marked for deletion: $marked · Space to free: $size";
+  @override
+  String swipeSummary(int kept, int deleted, String size) => "Kept: $kept · Deleted: $deleted · Space freed: $size";
+  @override
+  String swipeDeleteFailed(int count) => "$count items could not be deleted";
+  @override
+  String get swipeVideoPlayFailed => "Could not play the video";
+  @override
+  String get swipeClose => "Close";
+  @override
+  String get cloudSourceTelegram => "Telegram";
+
 }
