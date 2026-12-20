@@ -6,7 +6,9 @@ import 'package:img_syncer/event_bus.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'state_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:img_syncer/asset.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/swipe_route.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:flutter/services.dart';
 
@@ -121,6 +123,30 @@ class AlbumCard extends StatelessWidget {
     required this.thumbnail,
   }) : super(key: key);
 
+  Future<void> _openSwipe(BuildContext context) async {
+    final List<Asset> assets = <Asset>[];
+    var page = 0;
+    while (true) {
+      final List<AssetEntity> entities =
+          await path.getAssetListPaged(page: page, size: 200);
+      if (entities.isEmpty) break;
+      assets.addAll(entities.map((e) => Asset(local: e)));
+      if (entities.length < 200) break;
+      page++;
+    }
+    if (!context.mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SwipeRoute(
+          source: SwipeSource.local,
+          assets: assets,
+          title: '${l10n.swipeDelete} · ${path.name}',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -180,9 +206,14 @@ class AlbumCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    IconButton.filledTonal(
+                      tooltip: l10n.swipeDelete,
+                      icon: const Icon(Icons.swipe, size: 20),
+                      onPressed: () => _openSwipe(context),
+                    ),
                     Container(
                       alignment: Alignment.centerRight,
-                      width: 120,
+                      width: 104,
                       padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
                       child: FilledButton(
                         style: FilledButton.styleFrom(
