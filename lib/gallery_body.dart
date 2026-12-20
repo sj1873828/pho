@@ -1457,10 +1457,14 @@ class GalleryBodyState extends State<GalleryBody>
 
   Widget _calendarCell(BuildContext context, List<Asset> all,
       List<int>? indices, int day, double cell, DateTime month) {
-    final has = indices != null && indices.isNotEmpty;
+    // Copia final: la promoción de tipos no atraviesa la variable
+    // booleana `has` ni la captura del parámetro en el closure onTap,
+    // así que `indices` a secas sería List<int>? donde se pide List<int>.
+    final dayIndices = indices;
+    final has = dayIndices != null && dayIndices.isNotEmpty;
     Asset? first;
-    if (has) {
-      first = all[indices.first];
+    if (dayIndices != null && dayIndices.isNotEmpty) {
+      first = all[dayIndices.first];
       if (!first.loadThumbnailFinished()) {
         first.thumbnailDataAsync().then((_) {
           if (mounted) setState(() {});
@@ -1468,8 +1472,9 @@ class GalleryBodyState extends State<GalleryBody>
       }
     }
     return GestureDetector(
-      onTap: has
-          ? () => Navigator.push(
+      onTap: (dayIndices == null || dayIndices.isEmpty)
+          ? null
+          : () => Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => _DayPhotosRoute(
@@ -1477,12 +1482,11 @@ class GalleryBodyState extends State<GalleryBody>
                         DateTime(month.year, month.month, day),
                         Localizations.localeOf(context).languageCode,
                         year: true),
-                    indices: indices,
+                    indices: dayIndices!,
                     useLocal: widget.useLocal,
                   ),
                 ),
-              )
-          : null,
+              ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(
@@ -1511,11 +1515,11 @@ class GalleryBodyState extends State<GalleryBody>
                           : null,
                     )),
               ),
-              if (has && indices.length > 1)
+              if (dayIndices != null && dayIndices.length > 1)
                 Positioned(
                   right: 4,
                   bottom: 2,
-                  child: Text('${indices.length}',
+                  child: Text('${dayIndices.length}',
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
