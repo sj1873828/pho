@@ -487,7 +487,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get importConfig => "Import configuration";
   @override
-  String get exportConfigDesc => "Saves settings, clouds and paths to a JSON file. Includes passwords: keep it somewhere safe";
+  String get exportConfigDesc => "Saves settings, clouds and paths to a JSON file. Passwords and the Telegram token are not included: they stay in the device secure store";
   @override
   String get exportConfigDone => "Configuration exported";
   @override
@@ -604,4 +604,115 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get photosCount => 'photos';
 
+
+  @override
+  String get themeMode => "Theme";
+
+  @override
+  String get themeLight => "Light";
+
+  @override
+  String get themeDark => "Dark";
+
+  @override
+  String get themeAmoled => "AMOLED";
+
+  @override
+  String get accentColor => "Accent colour";
+
+  @override
+  String get showEncryptedAlways => "Always show encrypted";
+
+  @override
+  String get showEncryptedAlwaysDesc => "When off, encrypted items only appear under “Encrypted only”";
+
+  @override
+  String get onlyEncrypted => "Encrypted only";
+
+  @override
+  String get noEncryptedPhotos => "No encrypted photos";
+
+  @override
+  String get encryptCloudHint => "Already in the cloud: encrypt from Local to upload them encrypted";
+
+  @override
+  String get showStorageTags => "Show storages as tags";
+
+  @override
+  String get telegram => "Telegram";
+
+  @override
+  String get telegramDesc => "Upload photos and videos in original quality to a Telegram chat or topic with your own bot";
+
+  @override
+  String get telegramBotToken => "Bot token";
+
+  @override
+  String get telegramChatId => "Chat ID";
+
+  @override
+  String get telegramTopicId => "Topic/thread ID (optional)";
+
+  @override
+  String get telegramEncryptByDefault => "Encrypt before uploading";
+
+  @override
+  String get telegramEncryptDesc => "AES-256-GCM with your encryption password. On by default; turn it off only to upload in plain form";
+
+  @override
+  String get telegramPlainWarning => "Unencrypted: anyone with access to the chat will see your photos in plain form";
+
+  @override
+  String get telegramWebDavBackup => "History (JSON) backup on your WebDAV";
+
+  @override
+  String get telegramWebDavUrl => "WebDAV URL of the JSON file or its folder";
+
+  @override
+  String get telegramDeviceName => "This device's name";
+
+  @override
+  String get telegramTestConnection => "Test connection";
+
+  @override
+  String get telegramConnectionOk => "Connection OK";
+
+  @override
+  String get telegramUploadAll => "Sync everything to Telegram";
+
+  @override
+  String get telegramUploadNew => "Upload only new items to Telegram";
+
+  @override
+  String get uploadToTelegram => "Upload to Telegram";
+
+  @override
+  String get telegramHistory => "Telegram history";
+
+  @override
+  String get telegramNoHistory => "No Telegram uploads in the history yet";
+
+  @override
+  String get telegramNotConfigured => "Set the Telegram bot token and Chat ID first";
+
+  @override
+  String get telegramNeedPassword => "Encryption is on but there is no encryption password: set it in Settings before uploading";
+
+  @override
+  String get telegramSaved => "Telegram saved";
+
+  @override
+  String get telegramUploading => "Uploading to Telegram";
+
+  @override
+  String get telegramDone => "Telegram: uploaded / skipped / failed";
+
+  @override
+  String get telegramEncrypted => "Encrypted";
+
+  @override
+  String get telegramPlain => "Plain";
+
+  @override
+  String get telegramRefreshHistory => "Refresh history from WebDAV";
 }

@@ -472,7 +472,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get importConfig => "Importar configuración";
   @override
-  String get exportConfigDesc => "Guarda ajustes, nubes y rutas en un archivo JSON. Incluye contraseñas: guárdalo en un lugar seguro";
+  String get exportConfigDesc => "Guarda ajustes, nubes y rutas en un archivo JSON. No incluye contraseñas ni el token de Telegram: quedan en el almacén seguro del dispositivo";
   @override
   String get exportConfigDone => "Configuración exportada";
   @override
@@ -589,4 +589,115 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get photosCount => 'fotos';
 
+
+  @override
+  String get themeMode => "Tema";
+
+  @override
+  String get themeLight => "Claro";
+
+  @override
+  String get themeDark => "Oscuro";
+
+  @override
+  String get themeAmoled => "AMOLED";
+
+  @override
+  String get accentColor => "Color de acento";
+
+  @override
+  String get showEncryptedAlways => "Mostrar siempre los cifrados";
+
+  @override
+  String get showEncryptedAlwaysDesc => "Si está desactivado, los cifrados solo se ven en «Solo cifrados»";
+
+  @override
+  String get onlyEncrypted => "Solo cifrados";
+
+  @override
+  String get noEncryptedPhotos => "No hay fotos cifradas";
+
+  @override
+  String get encryptCloudHint => "Ya están en la nube: cifra desde Local para subirlas cifradas";
+
+  @override
+  String get showStorageTags => "Mostrar almacenamientos como etiquetas";
+
+  @override
+  String get telegram => "Telegram";
+
+  @override
+  String get telegramDesc => "Sube fotos y vídeos en calidad original a un chat o tema de Telegram con tu propio bot";
+
+  @override
+  String get telegramBotToken => "Token del bot";
+
+  @override
+  String get telegramChatId => "Chat ID";
+
+  @override
+  String get telegramTopicId => "ID del tema/hilo (opcional)";
+
+  @override
+  String get telegramEncryptByDefault => "Cifrar antes de subir";
+
+  @override
+  String get telegramEncryptDesc => "AES-256-GCM con tu contraseña de cifrado. Activado por defecto; desactívalo solo si quieres subir en claro";
+
+  @override
+  String get telegramPlainWarning => "Sin cifrar: quien tenga acceso al chat verá tus fotos en claro";
+
+  @override
+  String get telegramWebDavBackup => "Copia del histórico (JSON) en tu WebDAV";
+
+  @override
+  String get telegramWebDavUrl => "URL WebDAV del JSON o de su carpeta";
+
+  @override
+  String get telegramDeviceName => "Nombre de este dispositivo";
+
+  @override
+  String get telegramTestConnection => "Probar conexión";
+
+  @override
+  String get telegramConnectionOk => "Conexión correcta";
+
+  @override
+  String get telegramUploadAll => "Sincronizar todo a Telegram";
+
+  @override
+  String get telegramUploadNew => "Subir solo lo nuevo a Telegram";
+
+  @override
+  String get uploadToTelegram => "Subir a Telegram";
+
+  @override
+  String get telegramHistory => "Histórico de Telegram";
+
+  @override
+  String get telegramNoHistory => "Todavía no hay subidas a Telegram en el histórico";
+
+  @override
+  String get telegramNotConfigured => "Configura primero el token del bot y el Chat ID de Telegram";
+
+  @override
+  String get telegramNeedPassword => "El cifrado está activado pero no hay contraseña de cifrado: ponla en Ajustes antes de subir";
+
+  @override
+  String get telegramSaved => "Telegram guardado";
+
+  @override
+  String get telegramUploading => "Subiendo a Telegram";
+
+  @override
+  String get telegramDone => "Telegram: subidas / omitidas / errores";
+
+  @override
+  String get telegramEncrypted => "Cifrado";
+
+  @override
+  String get telegramPlain => "En claro";
+
+  @override
+  String get telegramRefreshHistory => "Actualizar histórico desde WebDAV";
 }

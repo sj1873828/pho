@@ -1029,7 +1029,79 @@ abstract class AppLocalizations {
 
   String get photosCount;
 
+  String get themeMode;
 
+  String get themeLight;
+
+  String get themeDark;
+
+  String get themeAmoled;
+
+  String get accentColor;
+
+  String get showEncryptedAlways;
+
+  String get showEncryptedAlwaysDesc;
+
+  String get onlyEncrypted;
+
+  String get noEncryptedPhotos;
+
+  String get encryptCloudHint;
+
+  String get showStorageTags;
+
+  String get telegram;
+
+  String get telegramDesc;
+
+  String get telegramBotToken;
+
+  String get telegramChatId;
+
+  String get telegramTopicId;
+
+  String get telegramEncryptByDefault;
+
+  String get telegramEncryptDesc;
+
+  String get telegramPlainWarning;
+
+  String get telegramWebDavBackup;
+
+  String get telegramWebDavUrl;
+
+  String get telegramDeviceName;
+
+  String get telegramTestConnection;
+
+  String get telegramConnectionOk;
+
+  String get telegramUploadAll;
+
+  String get telegramUploadNew;
+
+  String get uploadToTelegram;
+
+  String get telegramHistory;
+
+  String get telegramNoHistory;
+
+  String get telegramNotConfigured;
+
+  String get telegramNeedPassword;
+
+  String get telegramSaved;
+
+  String get telegramUploading;
+
+  String get telegramDone;
+
+  String get telegramEncrypted;
+
+  String get telegramPlain;
+
+  String get telegramRefreshHistory;
 }
 
 class _AppLocalizationsDelegate
