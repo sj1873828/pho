@@ -1,6 +1,8 @@
 > **Fork:** este repositorio es un fork del código original [fregie/pho](https://github.com/fregie/pho), realizado el 20 de diciembre de 2026. Sobre el original se ha añadido la traducción completa al español y se ha eliminado cualquier telemetría, analítica, informes de fallos, comprobación de actualizaciones y configuración remota: la aplicación solo se conecta con el almacenamiento que configure el usuario.
 >
 > — Ángel
+>
+> **wdFotos 1.0.2:** Telegram también como cliente de cuenta (TDLib, teléfono + código, hasta 2 GB por archivo; api_id/api_hash se crean en my.telegram.org y se guardan solo en el dispositivo), nombre de la nube en la información de cada foto y modos de Inicio secciones/cuadrícula/mosaico/calendario.
 
 <br/><br/><p align="center">
 <img src="assets/icon/pho_icon.png" width="150">
