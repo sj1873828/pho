@@ -146,7 +146,7 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
                   ),
                 ),
               ),
-              title: Text("Date", style: textTheme.titleMedium),
+              title: Text(l10n.date, style: textTheme.titleMedium),
               subtitle: Text(
                 currentAsset.date!,
                 style: textTheme.bodyMedium
@@ -240,8 +240,8 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
             ),
           ),
           title: currentAsset.isLocal()
-              ? Text("Local", style: textTheme.titleMedium)
-              : Text("Cloud", style: textTheme.titleMedium),
+              ? Text(l10n.local, style: textTheme.titleMedium)
+              : Text(l10n.cloud, style: textTheme.titleMedium),
           subtitle: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: FutureBuilder(
