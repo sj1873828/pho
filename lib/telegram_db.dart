@@ -64,15 +64,26 @@ class TelegramEntry {
   final int? chatId;
   final String? chatTitle;
 
-  /// Nombre (solo el nombre, sin ruta) de la miniatura local en
-  /// `<documentos>/telegram_thumbs/`, derivado por hash de [key]:
-  /// no contiene el nombre original. Es un archivo solo de este
-  /// dispositivo (en claro aunque la subida vaya cifrada, para poder
-  /// mostrar la rejilla sin descargar); si la entrada viene de otro
-  /// dispositivo vía WebDAV el archivo puede no existir aquí y la
-  /// interfaz cae al icono/vista previa de siempre. Ausente en JSON
-  /// antiguo (1.0.4 y anteriores): compatible.
+  /// Nombre (solo el nombre, sin ruta) de la preview guardada
+  /// INTERNAMENTE en la app, en
+  /// `<soporte de la app>/telegram_previews/`, unida al identificador
+  /// del archivo subido: `tg_<chatId>_<messageId>.jpg` (ver
+  /// [previewFileName]). Nunca una ruta absoluta: la ruta se resuelve
+  /// al leer, así sobrevive a reinstalaciones/restauraciones donde el
+  /// directorio privado cambia. Ausente en JSON antiguo: compatible,
+  /// el nombre se deriva de chatId+originalMessageId al leer.
   final String? thumbFile;
+
+  /// Nombre canónico de la preview interna de esta entrada, derivado
+  /// del identificador en Telegram (chat + mensaje original). Sin
+  /// message_id (entradas muy antiguas) se deriva por hash de [key].
+  String get previewFileName {
+    final mid = originalMessageId;
+    if (mid != null && mid != 0) {
+      return 'tg_${chatId ?? 0}_$mid.jpg';
+    }
+    return TelegramDb.hashedFileName(key, 'jpg');
+  }
 
   bool get isVideo {
     final mime = mimeType ?? '';
@@ -329,10 +340,10 @@ class TelegramDb {
     return true;
   }
 
-  // --- Miniaturas locales -------------------------------------------
-  // JPEG pequeño (~320 px, la misma vista previa que se sube) en
-  // <documentos>/telegram_thumbs/, con nombre = SHA-256 de la clave
-  // de la entrada: ningún nombre original en claro en el disco.
+  // --- Previews internas --------------------------------------------
+  // JPEG pequeño (~320 px) en el soporte privado de la app,
+  // telegram_previews/tg_<chatId>_<messageId>.jpg: unido al id del
+  // archivo subido, sin nombre original en claro en el disco.
 
   static String hashedFileName(String seed, String extension) {
     final digest = SHA256Digest();
@@ -345,36 +356,80 @@ class TelegramDb {
     return '$hex.$extension';
   }
 
+  /// Directorio INTERNO de previews: soporte privado de la app
+  /// (no almacenamiento normal/compartido), `telegram_previews/`.
   static Future<Directory> thumbsDirectory() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final thumbs = Directory('${dir.path}/telegram_thumbs');
+    final dir = await getApplicationSupportDirectory();
+    final thumbs = Directory('${dir.path}/telegram_previews');
     if (!await thumbs.exists()) {
       await thumbs.create(recursive: true);
     }
     return thumbs;
   }
 
-  /// Guarda la miniatura de la entrada [key] y devuelve su nombre de
-  /// archivo para TelegramEntry.thumbFile.
-  static Future<String> saveThumb(String key, List<int> jpegBytes) async {
-    final name = hashedFileName(key, 'jpg');
+  /// Directorio antiguo (≤1.0.6, documentos/telegram_thumbs): solo
+  /// para migrar previews ya guardadas al interno.
+  static Future<Directory> _legacyThumbsDirectory() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return Directory('${dir.path}/telegram_thumbs');
+  }
+
+  /// Guarda la preview de la entrada y devuelve su nombre de archivo
+  /// interno (derivado de chat+mensaje si se conocen). Verifica que
+  /// el archivo quedó escrito con contenido; si no, lanza.
+  static Future<String> saveThumb(String key, List<int> jpegBytes,
+      {int? chatId, int? messageId}) async {
+    final name = (messageId != null && messageId != 0)
+        ? 'tg_${chatId ?? 0}_$messageId.jpg'
+        : hashedFileName(key, 'jpg');
     final dir = await thumbsDirectory();
-    await File('${dir.path}/$name').writeAsBytes(jpegBytes, flush: true);
+    final file = File('${dir.path}/$name');
+    await file.writeAsBytes(jpegBytes, flush: true);
+    if (!await file.exists() || await file.length() == 0) {
+      throw const FileSystemException('preview no guardada');
+    }
     return name;
   }
 
-  /// Archivo de miniatura local de [entry], o null si no hay
-  /// referencia o el archivo no existe en este dispositivo.
+  /// Archivo de preview interna de [entry], o null si no existe en
+  /// este dispositivo. Busca por el nombre canónico derivado del id
+  /// (aunque el índice traiga otro thumbFile o ninguno) y migra
+  /// desde el directorio antiguo si aparece allí.
   static Future<File?> localThumbFile(TelegramEntry entry) async {
-    final name = entry.thumbFile;
-    if (name == null || name.isEmpty) return null;
-    // Solo el nombre base: el JSON puede venir de WebDAV y no debe
-    // poder apuntar fuera de telegram_thumbs/.
-    final base = name.split('/').last.split('\\').last;
-    if (base.isEmpty) return null;
     final dir = await thumbsDirectory();
-    final file = File('${dir.path}/$base');
-    return await file.exists() ? file : null;
+    final names = <String>{
+      entry.previewFileName,
+      if (entry.thumbFile != null && entry.thumbFile!.isNotEmpty)
+        entry.thumbFile!.split('/').last.split('\\').last,
+    };
+    for (final name in names) {
+      if (name.isEmpty) continue;
+      final file = File('${dir.path}/$name');
+      if (await file.exists() && await file.length() > 0) return file;
+    }
+    try {
+      final legacy = await _legacyThumbsDirectory();
+      for (final name in names) {
+        if (name.isEmpty) continue;
+        final old = File('${legacy.path}/$name');
+        if (await old.exists() && await old.length() > 0) {
+          final target = File('${dir.path}/${entry.previewFileName}');
+          await old.copy(target.path);
+          return target;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Cuántas entradas tienen preview interna en este dispositivo
+  /// (para el diagnóstico visible en Nube → Telegram).
+  Future<int> countLocalPreviews() async {
+    var n = 0;
+    for (final e in entries) {
+      if (await localThumbFile(e) != null) n++;
+    }
+    return n;
   }
 
   static Future<void> deleteThumb(TelegramEntry entry) async {
@@ -384,9 +439,6 @@ class TelegramDb {
     } catch (_) {}
   }
 
-  /// URL del archivo JSON en el WebDAV del usuario. El campo de ajustes
-  /// acepta la URL completa del archivo (…/wdfotos-telegram.json) o la
-  /// de una carpeta, en cuyo caso se añade el nombre del archivo.
   static Uri? webDavFileUri(String rawUrl) {
     var url = rawUrl.trim();
     if (url.isEmpty) return null;
@@ -408,6 +460,99 @@ class TelegramDb {
     };
   }
 
+  /// Carpeta de previews en el WebDAV: hermana del JSON del índice
+  /// (`<ruta especificada>/telegram_previews/tg_<chat>_<msg>.jpg`).
+  /// Si la URL de ajustes es una carpeta, el JSON va dentro y las
+  /// previews en su subcarpeta telegram_previews.
+  static Uri _previewsUri(Uri indexUri) {
+    final segments =
+        indexUri.pathSegments.where((x) => x.isNotEmpty).toList();
+    final parent = segments.isEmpty
+        ? <String>[]
+        : segments.sublist(0, segments.length - 1);
+    return indexUri.replace(
+        pathSegments: [...parent, 'telegram_previews', '']);
+  }
+
+  Future<void> _mkcol(Uri uri, Map<String, String> headers) async {
+    try {
+      final req = http.Request('MKCOL', uri)..headers.addAll(headers);
+      final resp = await req.send().timeout(const Duration(seconds: 15));
+      await resp.stream.drain<void>();
+    } catch (_) {}
+  }
+
+  /// Descarga a la caché interna las previews que falten en este
+  /// dispositivo desde la carpeta telegram_previews del WebDAV.
+  /// Devuelve cuántas bajaron.
+  Future<int> _downloadMissingPreviews(
+      Uri indexUri, Map<String, String> headers) async {
+    final base = _previewsUri(indexUri);
+    var downloaded = 0;
+    for (final e in List<TelegramEntry>.of(entries)) {
+      if (await localThumbFile(e) != null) continue;
+      final names = <String>{
+        e.previewFileName,
+        if (e.thumbFile != null && e.thumbFile!.isNotEmpty)
+          e.thumbFile!.split('/').last.split('\\').last,
+      };
+      for (final name in names) {
+        if (name.isEmpty) continue;
+        try {
+          final uri = base.replace(
+              pathSegments: [
+                ...base.pathSegments.where((x) => x.isNotEmpty),
+                name
+              ]);
+          final r = await http
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 20));
+          if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
+            final saved = await saveThumb(e.key, r.bodyBytes,
+                chatId: e.chatId, messageId: e.originalMessageId);
+            final i = entries.indexWhere((x) => x.key == e.key);
+            if (i >= 0) entries[i] = entries[i].withThumbFile(saved);
+            downloaded++;
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+    if (downloaded > 0) {
+      await saveLocal();
+      revision.value++;
+    }
+    return downloaded;
+  }
+
+  /// Sube al WebDAV las previews internas que existan en este
+  /// dispositivo. Devuelve false si alguna falló.
+  Future<bool> _uploadPreviews(
+      Uri indexUri, Map<String, String> headers) async {
+    final base = _previewsUri(indexUri);
+    await _mkcol(base, headers);
+    var ok = true;
+    for (final e in entries) {
+      final file = await localThumbFile(e);
+      if (file == null) continue;
+      try {
+        final uri = base.replace(pathSegments: [
+          ...base.pathSegments.where((x) => x.isNotEmpty),
+          e.previewFileName
+        ]);
+        final r = await http
+            .put(uri,
+                headers: {...headers, 'Content-Type': 'image/jpeg'},
+                body: await file.readAsBytes())
+            .timeout(const Duration(seconds: 30));
+        if (r.statusCode < 200 || r.statusCode >= 300) ok = false;
+      } catch (_) {
+        ok = false;
+      }
+    }
+    return ok;
+  }
+
   /// Descarga la copia WebDAV y la fusiona con la local (multidispositivo).
   /// Devuelve true si el servidor respondió con un JSON válido.
   Future<bool> mergeFromWebDav(
@@ -423,14 +568,17 @@ class TelegramDb {
         _merge(_parse(r.body));
         await saveLocal();
         revision.value++;
+        // Otro dispositivo: bajar también las previews a la caché
+        // interna para que la rejilla se vea igual aquí.
+        await _downloadMissingPreviews(uri, _auth(user, password));
         return true;
       }
     } catch (_) {}
     return false;
   }
 
-  /// Sube la copia JSON al WebDAV del usuario, creando las carpetas
-  /// padre con MKCOL. Nunca se sube a Telegram.
+  /// Sube la copia JSON y las previews internas al WebDAV del
+  /// usuario, creando las carpetas padre con MKCOL. Nunca a Telegram.
   Future<bool> pushToWebDav(String url, String user, String password) async {
     await loadLocal();
     final uri = webDavFileUri(url);
@@ -455,7 +603,10 @@ class TelegramDb {
               headers: {...headers, 'Content-Type': 'application/json'},
               body: const JsonEncoder.withIndent('  ').convert(_toJson()))
           .timeout(const Duration(seconds: 30));
-      return r.statusCode >= 200 && r.statusCode < 300;
+      if (r.statusCode < 200 || r.statusCode >= 300) return false;
+      // Índice + previews: en la ruta WebDAV especificada quedan
+      // todos los archivos para sincronizar otro dispositivo.
+      return _uploadPreviews(uri, headers);
     } catch (_) {
       return false;
     }
