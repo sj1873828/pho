@@ -53,7 +53,11 @@ class _HomeBodyState extends State<HomeBody> {
     );
   }
 
-  Widget _thumb(Asset a, double size, {VoidCallback? onTap}) {
+  Widget _thumb(Asset a, double size, {VoidCallback? onTap}) =>
+      _thumbSized(a, size, size, onTap: onTap);
+
+  Widget _thumbSized(Asset a, double width, double height,
+      {VoidCallback? onTap}) {
     if (!a.loadThumbnailFinished()) {
       a.thumbnailDataAsync().then((_) {
         if (mounted) setState(() {});
@@ -65,8 +69,8 @@ class _HomeBodyState extends State<HomeBody> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: SizedBox(
-          width: size,
-          height: size,
+          width: width,
+          height: height,
           child: a.loadThumbnailFinished()
               ? Image(image: a.thumbnailProvider(), fit: BoxFit.cover)
               : Container(color: Theme.of(context).colorScheme.surfaceContainerHighest),
@@ -200,6 +204,132 @@ class _HomeBodyState extends State<HomeBody> {
     );
   }
 
+
+  /// Cuadrícula uniforme con toda la colección local.
+  Widget _gridBody(List<Asset> all) {
+    final cols = settingModel.localColumns.clamp(2, 6);
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 110),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cols,
+        mainAxisSpacing: 4,
+        crossAxisSpacing: 4,
+      ),
+      itemCount: all.length,
+      itemBuilder: (_, i) => LayoutBuilder(
+        builder: (_, c) => _thumbSized(all[i], c.maxWidth, c.maxWidth,
+            onTap: () => _openViewer(all, i)),
+      ),
+    );
+  }
+
+  /// Mosaico: columnas con alturas variadas según un patrón fijo.
+  Widget _mosaicBody(List<Asset> all) {
+    const pattern = <double>[210, 130, 160, 120, 190, 140, 170, 125];
+    final cols = 3;
+    final columns = List<List<int>>.generate(cols, (_) => <int>[]);
+    for (var i = 0; i < all.length; i++) {
+      columns[i % cols].add(i);
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 110),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var c = 0; c < cols; c++) ...[
+              if (c > 0) const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  children: [
+                    for (final i in columns[c]) ...[
+                      LayoutBuilder(
+                        builder: (_, box) => _thumbSized(
+                          all[i],
+                          box.maxWidth,
+                          pattern[i % pattern.length],
+                          onTap: () => _openViewer(all, i),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Calendario: meses con sus días y miniaturas de cada día.
+  Widget _calendarBody(List<Asset> all, String locale) {
+    final byMonth = <String, List<Asset>>{};
+    for (final a in all) {
+      final d = a.dateCreated();
+      final key = '${d.year}-${d.month.toString().padLeft(2, '0')}';
+      byMonth.putIfAbsent(key, () => <Asset>[]).add(a);
+    }
+    final months = byMonth.keys.toList()..sort((a, b) => b.compareTo(a));
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 110),
+      itemCount: months.length,
+      itemBuilder: (_, mi) {
+        final items = byMonth[months[mi]]!;
+        final byDay = <int, List<Asset>>{};
+        for (final a in items) {
+          byDay.putIfAbsent(a.dateCreated().day, () => <Asset>[]).add(a);
+        }
+        final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+              child: Text(
+                wdMonthYear(items.first.dateCreated(), locale),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            for (final day in days) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                child: Text(
+                  wdFullDate(byDay[day]!.first.dateCreated(), locale),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 4,
+                  crossAxisSpacing: 4,
+                ),
+                itemCount: byDay[day]!.length,
+                itemBuilder: (_, i) {
+                  final dayItems = byDay[day]!;
+                  return LayoutBuilder(
+                    builder: (_, c) => _thumbSized(
+                        dayItems[i], c.maxWidth, c.maxWidth,
+                        onTap: () => _openViewer(dayItems, i)),
+                  );
+                },
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -252,18 +382,31 @@ class _HomeBodyState extends State<HomeBody> {
             ),
             actions: [
               IconButton(
-                tooltip: l10n.calendarView,
+                tooltip: style == 'calendar'
+                    ? l10n.calendarView
+                    : style == 'mosaic'
+                        ? l10n.mosaicView
+                        : style == 'grid'
+                            ? l10n.gridView
+                            : l10n.sectionsView,
                 icon: Icon(style == 'calendar'
                     ? Icons.calendar_month
                     : style == 'mosaic'
                         ? Icons.dashboard_customize_outlined
-                        : Icons.grid_view_outlined),
+                        : style == 'grid'
+                            ? Icons.grid_view_outlined
+                            : Icons.collections_outlined),
                 onPressed: () async {
-                  final next = style == 'grid'
-                      ? 'mosaic'
-                      : style == 'mosaic'
-                          ? 'calendar'
-                          : 'grid';
+                  // Rotación: secciones → cuadrícula → mosaico →
+                  // calendario → secciones. El modo secciones de
+                  // siempre sigue accesible como primer estado.
+                  final next = style == 'sections'
+                      ? 'grid'
+                      : style == 'grid'
+                          ? 'mosaic'
+                          : style == 'mosaic'
+                              ? 'calendar'
+                              : 'sections';
                   await WdFotosSettings.setViewStyle(true, next);
                   setState(() {});
                 },
@@ -288,9 +431,15 @@ class _HomeBodyState extends State<HomeBody> {
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.only(bottom: 110),
-            children: [
+          body: style == 'grid'
+              ? _gridBody(all)
+              : style == 'mosaic'
+                  ? _mosaicBody(all)
+                  : style == 'calendar'
+                      ? _calendarBody(all, locale)
+                      : ListView(
+                          padding: const EdgeInsets.only(bottom: 110),
+                          children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
@@ -419,11 +568,11 @@ class _HomeBodyState extends State<HomeBody> {
                     },
                   ),
                 ),
-              _section(l10n.today, today),
-              _section(l10n.thisWeek, week),
-              _section(l10n.recent, recent),
-            ],
-          ),
+                            _section(l10n.today, today),
+                            _section(l10n.thisWeek, week),
+                            _section(l10n.recent, recent),
+                          ],
+                        ),
         );
       },
     );
