@@ -261,6 +261,8 @@
   "telegramApiHash": "api_hash",
   "telegramPhone": "Phone (with prefix, e.g. +34…)",
   "telegramConnect": "Connect account",
+  "telegramConnecting": "Connecting to Telegram…",
+  "telegramMissingClientFields": "Missing api_id, api_hash or phone. Create your api_id and api_hash at my.telegram.org and fill in all three fields.",
   "telegramCode": "Telegram code",
   "telegramSendCode": "Send code",
   "telegramPassword2fa": "Two-step password",
