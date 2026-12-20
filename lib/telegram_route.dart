@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/state_model.dart';
@@ -16,6 +20,14 @@ String telegramErrorText(Object e) {
         return l10n.telegramNeedPassword;
       case 'tooLarge':
         return '${l10n.uploadFailed}: ${e.detail}';
+      case 'downloadUnavailable':
+        return e.detail.isEmpty
+            ? l10n.telegramDownloadUnavailable
+            : '${l10n.telegramDownloadUnavailable}: ${e.detail}';
+      case 'decryptFailed':
+        return l10n.telegramDecryptFailed;
+      case 'webDavNotConfigured':
+        return l10n.telegramWebDavNotConfigured;
       default:
         return '${l10n.uploadFailed}: ${e.detail}';
     }
@@ -143,17 +155,22 @@ class _TelegramRouteState extends State<TelegramRoute> {
   }
 
   /// Selector de destino: buscador primero y debajo grupos, canales
-  /// y chats de la cuenta. Al tocar uno queda guardado como destino.
+  /// y chats de la cuenta. Por defecto se cargan solo los 50 últimos
+  /// utilizados (rápido); la opción «Ver todos» de debajo carga la
+  /// lista completa (200, más lenta) sin perder el buscador, que
+  /// filtra en ambos modos. Al tocar uno queda guardado como destino.
   Future<void> _chooseDestination() async {
     List<TelegramChatChoice> chats;
     try {
-      chats = await TelegramClientService.instance.listChats();
+      chats = await TelegramClientService.instance.listChats(limit: 50);
     } catch (e) {
       _snack(telegramErrorText(e));
       return;
     }
     if (!mounted) return;
     final search = TextEditingController();
+    var showingAll = false;
+    var loadingAll = false;
     final chosen = await showModalBottomSheet<TelegramChatChoice>(
       context: context,
       isScrollControlled: true,
@@ -182,6 +199,63 @@ class _TelegramRouteState extends State<TelegramRoute> {
                       ),
                     ),
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.history_outlined),
+                    title: Text(l10n.telegramRecentChats50),
+                    trailing: showingAll
+                        ? null
+                        : const Icon(Icons.check),
+                    onTap: loadingAll || !showingAll
+                        ? null
+                        : () async {
+                            setSheetState(() => loadingAll = true);
+                            try {
+                              final recent = await TelegramClientService
+                                  .instance
+                                  .listChats(limit: 50);
+                              chats = recent;
+                              showingAll = false;
+                            } catch (e) {
+                              _snack(telegramErrorText(e));
+                            }
+                            if (ctx.mounted) {
+                              setSheetState(() => loadingAll = false);
+                            }
+                          },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.list_alt_outlined),
+                    title: Text(l10n.telegramShowAllChats),
+                    subtitle: Text(l10n.telegramShowAllChatsDesc),
+                    trailing: loadingAll
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2),
+                          )
+                        : showingAll
+                            ? const Icon(Icons.check)
+                            : null,
+                    onTap: loadingAll || showingAll
+                        ? null
+                        : () async {
+                            setSheetState(() => loadingAll = true);
+                            try {
+                              final all = await TelegramClientService
+                                  .instance
+                                  .listChats(limit: 200);
+                              chats = all;
+                              showingAll = true;
+                            } catch (e) {
+                              _snack(telegramErrorText(e));
+                            }
+                            if (ctx.mounted) {
+                              setSheetState(() => loadingAll = false);
+                            }
+                          },
+                  ),
+                  const Divider(height: 1),
                   Expanded(
                     child: ListView.builder(
                       itemCount: filtered.length,
@@ -228,7 +302,7 @@ class _TelegramRouteState extends State<TelegramRoute> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool quiet = false}) async {
     await WdFotosSettings.saveTelegramConfig(
       token: _token.text,
       chatId: _chatId.text,
@@ -239,7 +313,7 @@ class _TelegramRouteState extends State<TelegramRoute> {
       webDavPassword: _webDavPassword.text,
     );
     await TelegramDevice.setName(_deviceName.text);
-    _snack(l10n.telegramSaved);
+    if (!quiet) _snack(l10n.telegramSaved);
     if (mounted) setState(() {});
   }
 
@@ -540,6 +614,32 @@ class _TelegramRouteState extends State<TelegramRoute> {
                   icon: const Icon(Icons.refresh_outlined),
                   label: Text(l10n.telegramRefreshHistory),
                 ),
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                            // Guarda antes para usar la URL tal como
+                            // está escrita, aunque no se haya pulsado
+                            // Guardar.
+                            await _save(quiet: true);
+                            if (_webDavUrl.text.trim().isEmpty) {
+                              _snack(l10n.telegramWebDavNotConfigured);
+                              return;
+                            }
+                            if (mounted) {
+                              setState(() =>
+                                  _progress = l10n.telegramPushWebDavIndex);
+                            }
+                            final ok =
+                                await TelegramService.pushIndexToWebDav();
+                            _snack(ok
+                                ? l10n.telegramWebDavPushOk
+                                : l10n.telegramWebDavPushFailed);
+                            if (mounted) setState(() {});
+                          }),
+                  icon: const Icon(Icons.cloud_upload_outlined),
+                  label: Text(l10n.telegramPushWebDavIndex),
+                ),
               ],
             ),
           ),
@@ -559,8 +659,12 @@ class _TelegramRouteState extends State<TelegramRoute> {
 
 /// Histórico del JSON (local + fusionado desde WebDAV). En la pestaña
 /// Nube, cuando el almacenamiento de visionado es Telegram, esto es lo
-/// que se muestra. Las vistas previas en claro se cargan con su
-/// file_id; las cifradas muestran candado (no hay miniatura en claro).
+/// que se muestra. Cada entrada muestra su miniatura local
+/// (telegram_thumbs/, solo en este dispositivo, también si la subida
+/// va cifrada); las entradas antiguas sin miniatura local caen a la
+/// vista previa en claro por file_id o al icono con candado. Al tocar
+/// una entrada se descarga el original de Telegram y se muestra
+/// (imagen a pantalla completa o vídeo con reproductor).
 class TelegramHistoryView extends StatefulWidget {
   const TelegramHistoryView({Key? key, this.shrinkWrap = false})
       : super(key: key);
@@ -572,6 +676,7 @@ class TelegramHistoryView extends StatefulWidget {
 
 class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   final Map<String, String?> _previewUrls = {};
+  final Map<String, Future<File?>> _thumbFiles = {};
 
   @override
   void initState() {
@@ -592,13 +697,52 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
     super.dispose();
   }
 
-  Widget _leading(TelegramEntry e) {
+  Widget _thumbBox(Widget child) {
+    return SizedBox(
+      width: 56,
+      height: 56,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _iconThumb(TelegramEntry e) {
+    return _thumbBox(Container(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Icon(e.encrypted
+          ? Icons.lock_outline
+          : e.isVideo
+              ? Icons.movie_outlined
+              : Icons.image_outlined),
+    ));
+  }
+
+  /// Miniatura con insignias: candado si va cifrado y play si es vídeo.
+  Widget _withBadges(TelegramEntry e, Widget thumb) {
+    if (!e.encrypted && !e.isVideo) return thumb;
+    return Stack(
+      children: [
+        thumb,
+        if (e.isVideo)
+          const Positioned.fill(
+            child: Icon(Icons.play_circle_outline,
+                color: Colors.white, size: 28),
+          ),
+        if (e.encrypted)
+          const Positioned(
+            right: 2,
+            bottom: 2,
+            child: Icon(Icons.lock, color: Colors.white, size: 14),
+          ),
+      ],
+    );
+  }
+
+  Widget _networkPreview(TelegramEntry e) {
     if (e.encrypted || e.previewFileId == null) {
-      return CircleAvatar(
-        child: Icon(e.encrypted
-            ? Icons.lock_outline
-            : Icons.image_outlined),
-      );
+      return _iconThumb(e);
     }
     final fileId = e.previewFileId!;
     if (!_previewUrls.containsKey(fileId)) {
@@ -608,15 +752,37 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
       });
     }
     final url = _previewUrls[fileId];
-    if (url == null) {
-      return const CircleAvatar(child: Icon(Icons.image_outlined));
+    if (url == null) return _iconThumb(e);
+    return _withBadges(
+      e,
+      _thumbBox(Image.network(url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _iconThumb(e))),
+    );
+  }
+
+  Widget _leading(TelegramEntry e) {
+    if (e.thumbFile == null || e.thumbFile!.isEmpty) {
+      return _networkPreview(e);
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.network(url,
-          width: 48, height: 48, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) =>
-              const CircleAvatar(child: Icon(Icons.broken_image_outlined))),
+    final future = _thumbFiles.putIfAbsent(
+        '${e.key}|${e.thumbFile}', () => TelegramDb.localThumbFile(e));
+    return FutureBuilder<File?>(
+      future: future,
+      builder: (context, snapshot) {
+        final file = snapshot.data;
+        if (file == null) {
+          // Aún cargando o miniatura de otro dispositivo que no está
+          // en este móvil: vista previa en claro o icono, como antes.
+          return _networkPreview(e);
+        }
+        return _withBadges(
+          e,
+          _thumbBox(Image.file(file,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _iconThumb(e))),
+        );
+      },
     );
   }
 
@@ -651,8 +817,192 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
           trailing: Icon(e.encrypted
               ? Icons.lock_outline
               : Icons.lock_open_outlined),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TelegramEntryViewer(entry: e),
+              ),
+            );
+          },
         );
       },
+    );
+  }
+}
+
+/// Visor de una entrada del histórico: descarga el original de
+/// Telegram (con progreso visible; si va cifrado se descifra entero
+/// a temporal antes de mostrar/reproducir, sin streaming) y lo
+/// muestra a pantalla completa: imagen con zoom o vídeo con
+/// video_player/chewie (lib/video_route.dart espera un Asset de la
+/// galería, no encaja con un File descargado).
+class TelegramEntryViewer extends StatefulWidget {
+  const TelegramEntryViewer({Key? key, required this.entry})
+      : super(key: key);
+  final TelegramEntry entry;
+
+  @override
+  State<TelegramEntryViewer> createState() => _TelegramEntryViewerState();
+}
+
+class _TelegramEntryViewerState extends State<TelegramEntryViewer> {
+  File? _file;
+  String? _error;
+  int _received = 0;
+  int _total = 0;
+  VideoPlayerController? _videoController;
+  ChewieController? _chewieController;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _chewieController?.dispose();
+    _videoController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _file = null;
+      _error = null;
+      _received = 0;
+      _total = widget.entry.size;
+    });
+    try {
+      final file = await TelegramService.downloadEntryOriginal(
+        widget.entry,
+        onProgress: (received, total) {
+          if (mounted) {
+            setState(() {
+              _received = received;
+              if (total > 0) _total = total;
+            });
+          }
+        },
+      );
+      if (!mounted) return;
+      if (widget.entry.isVideo) {
+        final controller = VideoPlayerController.file(file);
+        await controller.initialize();
+        if (!mounted) {
+          await controller.dispose();
+          return;
+        }
+        _videoController = controller;
+        _chewieController = ChewieController(
+          videoPlayerController: controller,
+          autoPlay: true,
+          looping: false,
+          allowFullScreen: true,
+          allowMuting: true,
+          showControls: true,
+        );
+      }
+      if (mounted) setState(() => _file = file);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is TelegramException
+            ? telegramErrorText(e)
+            : '${l10n.telegramDownloadUnavailable}: $e');
+      }
+    }
+  }
+
+  String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.entry;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(e.name, overflow: TextOverflow.ellipsis),
+        actions: [
+          Icon(e.encrypted
+              ? Icons.lock_outline
+              : Icons.lock_open_outlined),
+          const SizedBox(width: 16),
+        ],
+      ),
+      body: Center(child: _body()),
+    );
+  }
+
+  Widget _body() {
+    final error = _error;
+    if (error != null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined,
+                color: Colors.white, size: 48),
+            const SizedBox(height: 16),
+            Text(error,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white)),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.download_outlined),
+              label: Text(l10n.download),
+            ),
+          ],
+        ),
+      );
+    }
+    final file = _file;
+    if (file == null) {
+      final double? fraction = _total > 0
+          ? (_received / _total).clamp(0.0, 1.0).toDouble()
+          : null;
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(color: Colors.white),
+            const SizedBox(height: 16),
+            Text(
+              _total > 0
+                  ? '${l10n.telegramDownloading}: '
+                      '${_mb(_received)} / ${_mb(_total)} MB'
+                  : l10n.telegramDownloading,
+              style: const TextStyle(color: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: fraction),
+          ],
+        ),
+      );
+    }
+    if (widget.entry.isVideo) {
+      final chewie = _chewieController;
+      if (chewie == null) {
+        return const CircularProgressIndicator(color: Colors.white);
+      }
+      return Chewie(controller: chewie);
+    }
+    return InteractiveViewer(
+      minScale: 0.5,
+      maxScale: 5,
+      child: Image.file(
+        file,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(l10n.telegramDownloadUnavailable,
+              style: const TextStyle(color: Colors.white)),
+        ),
+      ),
     );
   }
 }
