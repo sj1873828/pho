@@ -63,6 +63,7 @@ class _TelegramRouteState extends State<TelegramRoute> {
     _apiHash.text = WdFotosSettings.telegramApiHash;
     _phone.text = WdFotosSettings.telegramPhone;
     TelegramClientService.instance.authState.addListener(_refresh);
+    TelegramClientService.instance.lastError.addListener(_refresh);
     TelegramClientService.instance.start();
     TelegramDevice.name().then((name) {
       if (mounted && _deviceName.text.isEmpty) _deviceName.text = name;
@@ -79,6 +80,7 @@ class _TelegramRouteState extends State<TelegramRoute> {
   @override
   void dispose() {
     TelegramClientService.instance.authState.removeListener(_refresh);
+    TelegramClientService.instance.lastError.removeListener(_refresh);
     for (final c in [
       _token,
       _chatId,
@@ -99,6 +101,13 @@ class _TelegramRouteState extends State<TelegramRoute> {
   }
 
   Future<void> _connectClient() async {
+    if (_apiId.text.trim().isEmpty ||
+        _apiHash.text.trim().isEmpty ||
+        _phone.text.trim().isEmpty) {
+      _snack(l10n.telegramMissingClientFields);
+      return;
+    }
+    _snack(l10n.telegramConnecting);
     await WdFotosSettings.saveTelegramClientConfig(
       apiId: _apiId.text,
       apiHash: _apiHash.text,
@@ -233,7 +242,11 @@ class _TelegramRouteState extends State<TelegramRoute> {
                           ? l10n.telegramWaitCode
                           : state == 'waitPassword'
                               ? l10n.telegramWaitPassword
-                              : l10n.telegramSessionClosed),
+                              : state == 'connecting' ||
+                                      state == 'waitParameters' ||
+                                      state == 'waitPhone'
+                                  ? l10n.telegramConnecting
+                                  : l10n.telegramSessionClosed),
                   subtitle: client.lastError.value.isEmpty
                       ? null
                       : Text(client.lastError.value),
