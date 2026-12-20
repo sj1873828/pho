@@ -140,5 +140,10 @@
   "bgSyncSuccessNotificationBody": "成功同步 {count} 张照片",
   "@bgSyncSuccessNotificationBody": { "placeholders": { "count": { "type": "int" } } },
   "bgSyncSuccessNotificationBodyWithFailures": "成功同步 {succeeded} 张照片（{failed} 张失败）",
-  "@bgSyncSuccessNotificationBodyWithFailures": { "placeholders": { "succeeded": { "type": "int" }, "failed": { "type": "int" } } }
+  "@bgSyncSuccessNotificationBodyWithFailures": { "placeholders": { "succeeded": { "type": "int" }, "failed": { "type": "int" } } },
+  "log": "日志",
+  "copiedToClipboard": "已复制到剪贴板",
+  "skipTlsVerification": "跳过 TLS 证书验证",
+  "skipTlsWarning": "⚠️ 跳过验证有安全风险",
+  "notImplemented": "未实现"
 }

@@ -205,9 +205,9 @@ class WebDavFormState extends State<WebDavForm> {
     children.add(
         input('${l10n.password} (${l10n.optional})', passwordController, null));
     children.add(CheckboxListTile(
-      title: const Text('跳过 TLS 证书验证'),
+      title: Text(l10n.skipTlsVerification),
       subtitle: insecure
-          ? Text('⚠️ 跳过验证有安全风险',
+          ? Text(l10n.skipTlsWarning,
               style: TextStyle(color: Theme.of(context).colorScheme.error))
           : null,
       value: insecure,

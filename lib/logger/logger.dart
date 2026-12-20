@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:img_syncer/l10n/app_localizations.dart';
 
 final logger = LoggerService();
 
@@ -38,7 +39,7 @@ class _LoggerRouteState extends State<LoggerRoute> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Log'),
+        title: Text(AppLocalizations.of(context)!.log),
         actions: [
           IconButton(
             icon: const Icon(Icons.copy),
@@ -46,8 +47,8 @@ class _LoggerRouteState extends State<LoggerRoute> {
               final logs = logger.logs.join('\n');
               await Clipboard.setData(ClipboardData(text: logs));
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Copied to clipboard'),
+                SnackBar(
+                  content: Text(AppLocalizations.of(context)!.copiedToClipboard),
                 ),
               );
             },
