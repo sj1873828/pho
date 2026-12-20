@@ -746,6 +746,33 @@ class AppLocalizationsEs extends AppLocalizations {
   String get telegramWaitPassword => "Tu cuenta pide la contraseña en dos pasos";
 
   @override
+  String get telegramDestination => "Destino de subida en Telegram";
+  @override
+  String get telegramSearchDestination => "Buscar grupo o canal";
+  @override
+  String get telegramSavedMessages => "Mensajes guardados";
+  @override
+  String get telegramKindGroup => "Grupo";
+  @override
+  String get telegramKindChannel => "Canal";
+  @override
+  String get telegramKindPrivate => "Chat privado";
+  @override
+  String get exportFullBackup => "Exportar copia completa cifrada";
+  @override
+  String get exportFullBackupDesc => "Todos los ajustes, nubes, secretos, histórico y la sesión de Telegram en un archivo .wdfotos cifrado con contraseña, para reinstalar sin volver a iniciar sesión";
+  @override
+  String get importFullBackup => "Importar copia completa cifrada";
+  @override
+  String get importFullBackupDesc => "Restaura un archivo .wdfotos con todo, incluida la sesión de Telegram";
+  @override
+  String get backupPassword => "Contraseña de la copia";
+  @override
+  String get backupWarning => "Este archivo equivale a acceso total a tu cuenta de Telegram y a tus nubes. Guárdalo como una contraseña y no lo compartas.";
+  @override
+  String get backupFailed => "La copia ha fallado (¿contraseña incorrecta?)";
+
+  @override
   String get sectionsView => "Secciones";
 
 }
