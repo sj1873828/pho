@@ -27,6 +27,17 @@ class TelegramUploadResult {
   final List<String> errors = [];
 }
 
+/// Respuesta de sendDocument/sendPhoto. Clase en vez de record porque
+/// el paquete tiene versión de lenguaje 2.19 (environment.sdk en
+/// pubspec.yaml) y los records son sintaxis de Dart 3: con un record
+/// aquí la compilación falla («records language feature»).
+class _SentFile {
+  const _SentFile({this.messageId, this.fileId, this.fileUniqueId});
+  final int? messageId;
+  final String? fileId;
+  final String? fileUniqueId;
+}
+
 /// Cifrado de los archivos que van a Telegram.
 ///
 /// Formato `.aes`: cabecera `WDF1` + sal (16) + nonce (12) +
@@ -344,8 +355,7 @@ class TelegramService {
     return text.length > 1024 ? text.substring(0, 1024) : text;
   }
 
-  static Future<({int? messageId, String? fileId, String? fileUniqueId})>
-      _sendFile({
+  static Future<_SentFile> _sendFile({
     required String method,
     required String field,
     required String filename,
@@ -387,10 +397,10 @@ class TelegramService {
             fileUniqueId = last['file_unique_id']?.toString();
           }
         }
-        return (
+        return _SentFile(
           messageId: messageId,
           fileId: fileId,
-          fileUniqueId: fileUniqueId
+          fileUniqueId: fileUniqueId,
         );
       }
       // 429: respetar retry_after de la Bot API y reintentar.
