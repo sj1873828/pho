@@ -234,7 +234,6 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
           syncedIds == '[]' &&
           lastRefresh != null &&
           lastRefresh != 0) {
-        SnackBarManager.showSnackBar("之前同步状态丢失，建议连接 WiFi 后保持应用前台以重新校验同步状态");
       }
     });
     if (!isDesktop()) {
