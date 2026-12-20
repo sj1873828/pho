@@ -23,12 +23,13 @@ jobs:
           go-version: '1.25'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.0'
           channel: stable
           cache: true
-      - name: Install Android NDK
+      - name: Install Android NDK and SDK platform
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - name: Build embedded Go server (server.aar)
         run: |
@@ -38,8 +39,16 @@ jobs:
           gomobile bind -target=android -androidapi 21 -ldflags "-s -w" -o android/app/libs/server.aar ./server/run
       - name: Build debug APK
         run: |
+          flutter --version
           flutter pub get
-          flutter build apk --debug
+          flutter build apk --debug 2>&1 | tee build.log
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pho-build-log
+          path: build.log
+          if-no-files-found: ignore
       - name: Upload the debug APK
         uses: actions/upload-artifact@v4
         with:
