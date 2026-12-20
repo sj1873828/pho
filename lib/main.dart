@@ -12,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'gallery_body.dart';
 import 'home_body.dart';
 import 'sync_body.dart';
-import 'package:adaptive_theme/adaptive_theme.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:img_syncer/l10n/app_localizations.dart';
@@ -29,9 +28,16 @@ import 'background_sync_entrypoint.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // 清除 adaptive_theme 持久化的旧暗色模式，强制浅色
   final prefs = await SharedPreferences.getInstance();
-  await prefs.remove('adaptive_theme');
+  // Tema y acento antes del primer frame (el resto lo carga WdFotosSettings).
+  final savedTheme = prefs.getString('wd_theme');
+  if (savedTheme == 'oscuro' || savedTheme == 'amoled') {
+    settingModel.themeMode = savedTheme!;
+  }
+  settingModel.accentColorValue = prefs.getInt('seed_color');
+  if (settingModel.accentColorValue != null) {
+    seedColor = Color(settingModel.accentColorValue!);
+  }
   if (prefs.getString('wd_view_mode') == null && Platform.isAndroid) {
     try {
       const channel =
@@ -113,74 +119,95 @@ class MyApp extends StatelessWidget {
     ));
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        late ColorScheme lightColorScheme;
-        late ColorScheme darkColorScheme;
-        if (lightDynamic != null) {
-          lightColorScheme = lightDynamic.harmonized();
-        } else {
-          print("lightDynamic is null");
-          lightColorScheme = ColorScheme.fromSeed(
-            seedColor: seedColor ?? seedThemeColors[0],
-            brightness: Brightness.light,
-          );
-        }
-        if (darkDynamic != null) {
-          darkColorScheme = darkDynamic.harmonized();
-        } else {
-          print("darkDynamic is null");
-          darkColorScheme = ColorScheme.fromSeed(
-            seedColor: seedColor ?? seedThemeColors[0],
-            brightness: Brightness.dark,
-          );
-        }
-
-        var lightTheme = buildThemeData(
-          colorScheme: lightColorScheme,
-          brightness: Brightness.light,
+        return Consumer<SettingModel>(
+          builder: (context, model, _) {
+            // El color de acento elegido gana al color dinámico del sistema.
+            final accent = model.accentColorValue != null
+                ? Color(model.accentColorValue!)
+                : seedColor;
+            final lightColorScheme = accent != null
+                ? ColorScheme.fromSeed(
+                    seedColor: accent, brightness: Brightness.light)
+                : (lightDynamic?.harmonized() ??
+                    ColorScheme.fromSeed(
+                      seedColor: seedThemeColors[0],
+                      brightness: Brightness.light,
+                    ));
+            final darkSeedScheme = accent != null
+                ? ColorScheme.fromSeed(
+                    seedColor: accent, brightness: Brightness.dark)
+                : (darkDynamic?.harmonized() ??
+                    ColorScheme.fromSeed(
+                      seedColor: seedThemeColors[0],
+                      brightness: Brightness.dark,
+                    ));
+            final amoled = model.themeMode == 'amoled';
+            final darkColorScheme = amoled
+                ? darkSeedScheme.copyWith(
+                    surface: Colors.black,
+                    surfaceDim: Colors.black,
+                    surfaceBright: const Color(0xFF141414),
+                    surfaceContainerLowest: Colors.black,
+                    surfaceContainerLow: const Color(0xFF050505),
+                    surfaceContainer: const Color(0xFF0D0D0D),
+                    surfaceContainerHigh: const Color(0xFF141414),
+                    surfaceContainerHighest: const Color(0xFF1A1A1A),
+                    onSurface: Colors.white,
+                  )
+                : darkSeedScheme;
+            final isDark = model.themeMode != 'claro';
+            SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+              systemNavigationBarColor:
+                  amoled ? Colors.black : Colors.transparent,
+              systemNavigationBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+              systemNavigationBarDividerColor: Colors.transparent,
+            ));
+            return MaterialApp(
+              title: _title,
+              debugShowCheckedModeBanner: false,
+              builder: (context, child) {
+                return Consumer<SettingModel>(
+                  builder: (context, model, _) {
+                    if (model.isTvMode) {
+                      SystemChrome.setPreferredOrientations([
+                        DeviceOrientation.landscapeLeft,
+                        DeviceOrientation.landscapeRight,
+                      ]);
+                    } else {
+                      SystemChrome.setPreferredOrientations(
+                          DeviceOrientation.values);
+                    }
+                    final mq = MediaQuery.of(context);
+                    return MediaQuery(
+                      data: mq.copyWith(
+                        textScaler:
+                            TextScaler.linear(model.isTvMode ? 1.25 : 1.0),
+                      ),
+                      child: child ?? const SizedBox.shrink(),
+                    );
+                  },
+                );
+              },
+              home: const _AppEntryPoint(),
+              theme: buildThemeData(
+                colorScheme: lightColorScheme,
+                brightness: Brightness.light,
+              ),
+              darkTheme: buildThemeData(
+                colorScheme: darkColorScheme,
+                brightness: Brightness.dark,
+                amoled: amoled,
+              ),
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            );
+          },
         );
-        var darkTheme = buildThemeData(
-          colorScheme: darkColorScheme,
-          brightness: Brightness.dark,
-        );
-        return AdaptiveTheme(
-            light: lightTheme,
-            dark: darkTheme,
-            initial: AdaptiveThemeMode.light,
-            builder: (theme, darkTheme) {
-              return MaterialApp(
-                title: _title,
-                debugShowCheckedModeBanner: false,
-                builder: (context, child) {
-                  return Consumer<SettingModel>(
-                    builder: (context, model, _) {
-                      if (model.isTvMode) {
-                        SystemChrome.setPreferredOrientations([
-                          DeviceOrientation.landscapeLeft,
-                          DeviceOrientation.landscapeRight,
-                        ]);
-                      } else {
-                        SystemChrome.setPreferredOrientations(
-                            DeviceOrientation.values);
-                      }
-                      final mq = MediaQuery.of(context);
-                      return MediaQuery(
-                        data: mq.copyWith(
-                          textScaler: TextScaler.linear(
-                              model.isTvMode ? 1.25 : 1.0),
-                        ),
-                        child: child ?? const SizedBox.shrink(),
-                      );
-                    },
-                  );
-                },
-                home: const _AppEntryPoint(),
-                theme: theme,
-                darkTheme: darkTheme,
-                themeMode: ThemeMode.light,
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
-                supportedLocales: AppLocalizations.supportedLocales,
-              );
-            });
       },
     );
   }
@@ -208,21 +235,6 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
           lastRefresh != null &&
           lastRefresh != 0) {
         SnackBarManager.showSnackBar("之前同步状态丢失，建议连接 WiFi 后保持应用前台以重新校验同步状态");
-      }
-    });
-    SharedPreferences.getInstance().then((prefs) async {
-      final seedColorValue = prefs.getInt("seed_color");
-      if (seedColorValue != null) {
-        seedColor = Color(seedColorValue);
-        AdaptiveTheme.of(context).setTheme(
-          light: buildThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: seedColor!,
-              brightness: Brightness.light,
-            ),
-            brightness: Brightness.light,
-          ),
-        );
       }
     });
     if (!isDesktop()) {
@@ -389,9 +401,12 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
 ThemeData buildThemeData({
   required ColorScheme colorScheme,
   required Brightness brightness,
+  bool amoled = false,
 }) {
   return ThemeData(
     colorScheme: colorScheme,
+    scaffoldBackgroundColor: amoled ? Colors.black : colorScheme.surface,
+    canvasColor: amoled ? Colors.black : colorScheme.surface,
     useMaterial3: true,
     textTheme: textTheme,
     navigationBarTheme: brightness == Brightness.light

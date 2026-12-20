@@ -10,6 +10,8 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/l10n/app_localizations.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
 import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/telegram_route.dart';
+import 'package:img_syncer/theme.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:provider/provider.dart';
@@ -55,6 +57,17 @@ class SettingsRouteState extends State<SettingsRoute> {
               ),
             ),
           ),
+          tile(
+            Icons.send_outlined,
+            l10n.telegram,
+            l10n.telegramDesc,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const TelegramRoute(),
+              ),
+            ),
+          ),
           if (Platform.isAndroid)
             tile(
               Icons.cloud_sync_outlined,
@@ -88,6 +101,73 @@ class SettingsRouteState extends State<SettingsRoute> {
                     selected: {model.viewMode},
                     onSelectionChanged: (s) =>
                         WdFotosSettings.setViewMode(s.first),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.brightness_6_outlined, size: 28),
+                  title: Text(l10n.themeMode,
+                      style: Theme.of(context).textTheme.titleLarge),
+                  subtitle: Text(model.themeMode == 'amoled'
+                      ? l10n.themeAmoled
+                      : model.themeMode == 'oscuro'
+                          ? l10n.themeDark
+                          : l10n.themeLight),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                          value: 'claro', label: Text(l10n.themeLight)),
+                      ButtonSegment(
+                          value: 'oscuro', label: Text(l10n.themeDark)),
+                      ButtonSegment(
+                          value: 'amoled', label: Text(l10n.themeAmoled)),
+                    ],
+                    selected: {model.themeMode},
+                    onSelectionChanged: (s) =>
+                        WdFotosSettings.setThemeMode(s.first),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.palette_outlined, size: 28),
+                  title: Text(l10n.accentColor,
+                      style: Theme.of(context).textTheme.titleLarge),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final c in seedThemeColors)
+                        InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => WdFotosSettings.setAccentColor(c),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: c,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: (model.accentColorValue ??
+                                            seedThemeColors[0].toARGB32()) ==
+                                        c.toARGB32()
+                                    ? Theme.of(context).colorScheme.onSurface
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                            child: (model.accentColorValue ??
+                                        seedThemeColors[0].toARGB32()) ==
+                                    c.toARGB32()
+                                ? const Icon(Icons.check,
+                                    color: Colors.white, size: 20)
+                                : null,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 SwitchListTile(
@@ -137,6 +217,14 @@ class SettingsRouteState extends State<SettingsRoute> {
                           model.enableEncrypt, pw);
                     }
                   },
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.visibility_outlined),
+                  title: Text(l10n.showEncryptedAlways),
+                  subtitle: Text(l10n.showEncryptedAlwaysDesc),
+                  value: model.showEncryptedAlways,
+                  onChanged: (v) =>
+                      WdFotosSettings.setShowEncryptedAlways(v),
                 ),
                 ListTile(
                   leading: const Icon(Icons.cloud_upload_outlined),
@@ -432,7 +520,7 @@ class AboutRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 版本号在构建时由 pubspec 注入，运行时读取。
-    const version = '1.0.0';
+    const version = '1.0.1';
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.about),
