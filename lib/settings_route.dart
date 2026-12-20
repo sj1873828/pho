@@ -600,7 +600,7 @@ class AboutRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 版本号在构建时由 pubspec 注入，运行时读取。
-    const version = '1.0.6';
+    const version = '1.0.7';
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.about),
