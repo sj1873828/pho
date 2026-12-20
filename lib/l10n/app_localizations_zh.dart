@@ -777,4 +777,67 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get sectionsView => "分区";
 
+  @override
+  String get telegramRecentChats50 => "最近使用的 50 个频道、群组和用户";
+  @override
+  String get telegramShowAllChats => "查看全部";
+  @override
+  String get telegramShowAllChatsDesc => "频道、群组和聊天的完整列表（较慢）";
+  @override
+  String get telegramPushWebDavIndex => "将索引上传到 WebDAV";
+  @override
+  String get telegramWebDavNotConfigured => "尚未为 Telegram 索引配置 WebDAV：请填写 WebDAV 地址";
+  @override
+  String get telegramWebDavPushOk => "索引已上传到 WebDAV";
+  @override
+  String get telegramWebDavPushFailed => "无法将索引上传到 WebDAV";
+  @override
+  String get telegramDownloading => "正在从 Telegram 下载";
+  @override
+  String get telegramDownloadUnavailable => "无法从 Telegram 下载原文件";
+  @override
+  String get telegramDecryptFailed => "无法解密：加密密码不匹配或文件已损坏";
+  @override
+  String get swipeDelete => "滑动删除";
+  @override
+  String get swipeKeep => "保留";
+  @override
+  String get swipeUndo => "撤销";
+  @override
+  String get swipeHint => "左滑删除，右滑保留";
+  @override
+  String get swipeEmpty => "这里没有可查看的内容";
+  @override
+  String swipeProgress(int current, int total) => "$current / $total";
+  @override
+  String swipeToDelete(int count) => "待删除 $count";
+  @override
+  String swipeKept(int count) => "已保留 $count";
+  @override
+  String swipeSpaceToFree(String size) => "可释放 $size";
+  @override
+  String swipeConfirmTitle(int count) => "删除 $count 项？";
+  @override
+  String swipeConfirmBody(String size) => "将释放约 $size。此操作无法撤销。";
+  @override
+  String get swipeDiscardAndExit => "不删除并退出";
+  @override
+  String swipeDeleteNow(int count) => "删除 $count";
+  @override
+  String get swipeDeleting => "正在删除…";
+  @override
+  String get swipeDoneTitle => "查看完成";
+  @override
+  String swipeMarkedSummary(int kept, int marked, String size) => "已保留：$kept · 待删除：$marked · 可释放空间：$size";
+  @override
+  String swipeSummary(int kept, int deleted, String size) => "已保留：$kept · 已删除：$deleted · 已释放空间：$size";
+  @override
+  String swipeDeleteFailed(int count) => "$count 项无法删除";
+  @override
+  String get swipeVideoPlayFailed => "无法播放视频";
+  @override
+  String get swipeClose => "关闭";
+  @override
+  String get cloudSourceTelegram => "Telegram";
+
 }
