@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/telegram_client_service.dart';
 import 'package:img_syncer/telegram_db.dart';
 import 'package:img_syncer/telegram_service.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
@@ -14,7 +15,7 @@ String telegramErrorText(Object e) {
       case 'needPassword':
         return l10n.telegramNeedPassword;
       case 'tooLarge':
-        return '${l10n.uploadFailed}: ${e.detail} (>50 MB)';
+        return '${l10n.uploadFailed}: ${e.detail}';
       default:
         return '${l10n.uploadFailed}: ${e.detail}';
     }
@@ -39,6 +40,11 @@ class _TelegramRouteState extends State<TelegramRoute> {
   final _webDavUser = TextEditingController();
   final _webDavPassword = TextEditingController();
   final _deviceName = TextEditingController();
+  final _apiId = TextEditingController();
+  final _apiHash = TextEditingController();
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  final _password2fa = TextEditingController();
   bool _encrypt = true;
   bool _busy = false;
   String _progress = '';
@@ -53,6 +59,11 @@ class _TelegramRouteState extends State<TelegramRoute> {
     _webDavUser.text = WdFotosSettings.telegramWebDavUser;
     _webDavPassword.text = WdFotosSettings.telegramWebDavPassword;
     _encrypt = WdFotosSettings.telegramEncryptByDefault;
+    _apiId.text = WdFotosSettings.telegramApiId;
+    _apiHash.text = WdFotosSettings.telegramApiHash;
+    _phone.text = WdFotosSettings.telegramPhone;
+    TelegramClientService.instance.authState.addListener(_refresh);
+    TelegramClientService.instance.start();
     TelegramDevice.name().then((name) {
       if (mounted && _deviceName.text.isEmpty) _deviceName.text = name;
     });
@@ -61,8 +72,13 @@ class _TelegramRouteState extends State<TelegramRoute> {
     });
   }
 
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    TelegramClientService.instance.authState.removeListener(_refresh);
     for (final c in [
       _token,
       _chatId,
@@ -71,10 +87,31 @@ class _TelegramRouteState extends State<TelegramRoute> {
       _webDavUser,
       _webDavPassword,
       _deviceName,
+      _apiId,
+      _apiHash,
+      _phone,
+      _code,
+      _password2fa,
     ]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _connectClient() async {
+    await WdFotosSettings.saveTelegramClientConfig(
+      apiId: _apiId.text,
+      apiHash: _apiHash.text,
+      phone: _phone.text,
+    );
+    await TelegramClientService.instance.start();
+    // Si TDLib ya estaba arrancado sin credenciales, reenvía el
+    // teléfono para que pida el código.
+    final state = TelegramClientService.instance.authState.value;
+    if (state == 'waitPhone' && _phone.text.trim().isNotEmpty) {
+      await TelegramClientService.instance.submitPhone(_phone.text);
+    }
+    if (mounted) setState(() {});
   }
 
   void _snack(String text) {
@@ -169,6 +206,102 @@ class _TelegramRouteState extends State<TelegramRoute> {
               keyboard: TextInputType.text),
           _field(_topicId, l10n.telegramTopicId,
               keyboard: TextInputType.number),
+          const Divider(height: 32),
+          ListTile(
+            leading: const Icon(Icons.account_circle_outlined),
+            title: Text(l10n.telegramClientTitle),
+            subtitle: Text(l10n.telegramClientDesc),
+          ),
+          _field(_apiId, l10n.telegramApiId,
+              keyboard: TextInputType.number),
+          _field(_apiHash, l10n.telegramApiHash, obscure: true),
+          _field(_phone, l10n.telegramPhone,
+              keyboard: TextInputType.phone),
+          Builder(builder: (context) {
+            final client = TelegramClientService.instance;
+            final state = client.authState.value;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  leading: Icon(state == 'ready'
+                      ? Icons.check_circle_outline
+                      : Icons.info_outline),
+                  title: Text(state == 'ready'
+                      ? l10n.telegramSessionReady
+                      : state == 'waitCode'
+                          ? l10n.telegramWaitCode
+                          : state == 'waitPassword'
+                              ? l10n.telegramWaitPassword
+                              : l10n.telegramSessionClosed),
+                  subtitle: client.lastError.value.isEmpty
+                      ? null
+                      : Text(client.lastError.value),
+                ),
+                if (state == 'waitCode') ...[
+                  _field(_code, l10n.telegramCode,
+                      keyboard: TextInputType.number),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: FilledButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _run(() async {
+                                await client.submitCode(_code.text);
+                                _code.clear();
+                              }),
+                      icon: const Icon(Icons.pin_outlined),
+                      label: Text(l10n.telegramSendCode),
+                    ),
+                  ),
+                ],
+                if (state == 'waitPassword') ...[
+                  _field(_password2fa, l10n.telegramPassword2fa,
+                      obscure: true),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: FilledButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _run(() async {
+                                await client
+                                    .submitPassword(_password2fa.text);
+                                _password2fa.clear();
+                              }),
+                      icon: const Icon(Icons.password_outlined),
+                      label: Text(l10n.telegramSendCode),
+                    ),
+                  ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      FilledButton.icon(
+                        onPressed:
+                            _busy ? null : () => _run(_connectClient),
+                        icon: const Icon(Icons.login_outlined),
+                        label: Text(l10n.telegramConnect),
+                      ),
+                      if (state == 'ready')
+                        OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _run(() async {
+                                    await client.logout();
+                                  }),
+                          icon: const Icon(Icons.logout_outlined),
+                          label: Text(l10n.telegramLogout),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }),
+          const Divider(height: 32),
           SwitchListTile(
             secondary: const Icon(Icons.lock_outlined),
             title: Text(l10n.telegramEncryptByDefault),
