@@ -19,6 +19,27 @@ class TelegramClientSent {
   final String? fileUniqueId;
 }
 
+/// Un destino posible de subida: grupo, canal o chat.
+class TelegramChatChoice {
+  const TelegramChatChoice({
+    required this.id,
+    required this.title,
+    required this.kind,
+    this.isForum = false,
+  });
+  final int id;
+  final String title;
+  /// saved | group | channel | private
+  final String kind;
+  final bool isForum;
+}
+
+class _ResolvedChat {
+  const _ResolvedChat(this.id, this.isForum);
+  final int id;
+  final bool isForum;
+}
+
 /// Cliente de cuenta de Telegram con TDLib (libtdjson).
 ///
 /// A diferencia de la Bot API (50 MB por archivo), aquí la app entra
@@ -230,7 +251,7 @@ class TelegramClientService {
         'system_language_code': 'es',
         'device_model': 'Android',
         'system_version': '',
-        'application_version': '1.0.3',
+        'application_version': '1.0.4',
       });
     } catch (e) {
       lastError.value = e.toString();
@@ -306,19 +327,7 @@ class TelegramClientService {
     await _request(<String, dynamic>{'@type': 'logOut'});
   }
 
-  Future<int> _resolveChatId(int? chatId) async {
-    if (chatId != null && chatId != 0) {
-      // Carga el chat en TDLib; si no existe, el envío fallará con
-      // el error de Telegram y se verá en la interfaz.
-      try {
-        await _request(<String, dynamic>{
-          '@type': 'getChat',
-          'chat_id': chatId,
-        });
-      } catch (_) {}
-      return chatId;
-    }
-    // Sin chat configurado: Mensajes guardados (chat del propio usuario).
+  Future<_ResolvedChat> _savedMessages() async {
     final me = await _request(<String, dynamic>{'@type': 'getMe'});
     final userId = me['id'];
     if (userId is! int) {
@@ -333,7 +342,119 @@ class TelegramClientService {
     if (id is! int) {
       throw Exception('Telegram: no se pudo abrir Mensajes guardados');
     }
-    return id;
+    return _ResolvedChat(id, false);
+  }
+
+  Future<_ResolvedChat> _resolveChatId(int? chatId) async {
+    if (chatId != null && chatId != 0) {
+      try {
+        final chat = await _request(<String, dynamic>{
+          '@type': 'getChat',
+          'chat_id': chatId,
+        });
+        return _ResolvedChat(chatId, chat['is_forum'] == true);
+      } catch (e) {
+        // El destino elegido ya no existe: aviso visible, se limpia
+        // la elección y se sube a Mensajes guardados.
+        lastError.value =
+            'El destino elegido ya no existe en Telegram; se sube a Mensajes guardados. ($e)';
+        await WdFotosSettings.saveTelegramTarget('', '');
+      }
+    }
+    return _savedMessages();
+  }
+
+  /// Grupos, canales y chats disponibles para elegir destino, con
+  /// Mensajes guardados el primero. Carga la lista principal de
+  /// chats de TDLib (hasta 200) y resuelve título y tipo de cada uno.
+  Future<List<TelegramChatChoice>> listChats() async {
+    if (!isAuthorized) {
+      throw Exception('Telegram: sesión de cuenta no iniciada');
+    }
+    final choices = <TelegramChatChoice>[];
+    final saved = await _savedMessages();
+    choices.add(TelegramChatChoice(
+        id: saved.id, title: 'Mensajes guardados', kind: 'saved'));
+    try {
+      await _request(<String, dynamic>{
+        '@type': 'loadChats',
+        'chat_list': <String, dynamic>{'@type': 'chatListMain'},
+        'limit': 200,
+      });
+    } catch (_) {
+      // 404 = ya están todos cargados; se sigue con getChats.
+    }
+    final result = await _request(<String, dynamic>{
+      '@type': 'getChats',
+      'chat_list': <String, dynamic>{'@type': 'chatListMain'},
+      'limit': 200,
+    });
+    final ids = result['chat_ids'];
+    if (ids is List) {
+      for (final raw in ids) {
+        final id = raw is int ? raw : int.tryParse(raw.toString());
+        if (id == null || id == saved.id) continue;
+        try {
+          final chat = await _request(<String, dynamic>{
+            '@type': 'getChat',
+            'chat_id': id,
+          });
+          final title = (chat['title'] ?? '').toString().trim();
+          if (title.isEmpty) continue;
+          var kind = 'private';
+          final type = chat['type'];
+          if (type is Map) {
+            final t = type['@type']?.toString() ?? '';
+            if (t == 'chatTypeBasicGroup') {
+              kind = 'group';
+            } else if (t == 'chatTypeSupergroup') {
+              kind = type['is_channel'] == true ? 'channel' : 'group';
+            } else if (t == 'chatTypeSecret') {
+              continue;
+            }
+          }
+          choices.add(TelegramChatChoice(
+            id: id,
+            title: title,
+            kind: kind,
+            isForum: chat['is_forum'] == true,
+          ));
+        } catch (_) {}
+      }
+    }
+    return choices;
+  }
+
+  /// Directorio privado con la sesión TDLib (para la copia completa).
+  Future<String> databaseDirectory() async {
+    if (_databaseDirectory.isNotEmpty) return _databaseDirectory;
+    final support = await getApplicationSupportDirectory();
+    return '${support.path}/tdlib';
+  }
+
+  /// Cierra TDLib limpiamente y mata el isolate, para poder copiar o
+  /// sustituir el directorio de sesión sin archivos abiertos. Con
+  /// [start] se vuelve a abrir (la sesión sigue iniciada si la base
+  /// de datos es la misma).
+  Future<void> closeClient() async {
+    if (_isolate == null) return;
+    try {
+      await _request(<String, dynamic>{'@type': 'close'})
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (authState.value != 'closed' &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    _isolate?.kill(priority: Isolate.immediate);
+    _isolate = null;
+    _toIsolate = null;
+    _fromIsolate?.close();
+    _fromIsolate = null;
+    _pending.clear();
+    _sendWaiters.clear();
+    authState.value = 'closed';
   }
 
   /// Sube [filePath] como documento (calidad original, hasta 2 GB) y
@@ -352,10 +473,10 @@ class TelegramClientService {
     if (size > maxClientFileBytes) {
       throw Exception('Telegram: archivo mayor de 2 GB');
     }
-    final targetChat = await _resolveChatId(chatId);
+    final target = await _resolveChatId(chatId);
     final request = <String, dynamic>{
       '@type': 'sendMessage',
-      'chat_id': targetChat,
+      'chat_id': target.id,
       'input_message_content': <String, dynamic>{
         '@type': 'inputMessageDocument',
         'document': <String, dynamic>{
@@ -370,7 +491,8 @@ class TelegramClientService {
         'disable_content_type_detection': true,
       },
     };
-    if (topicId != null) {
+    // El tema/hilo solo tiene sentido en grupos con temas (foro).
+    if (topicId != null && target.isForum) {
       request['message_thread_id'] = topicId;
     }
     final sent = await _request(request);
