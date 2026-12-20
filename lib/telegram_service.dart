@@ -139,10 +139,15 @@ class TelegramCrypto {
 ///
 /// - Original SIEMPRE como documento (calidad original, sin la
 ///   compresión de `sendPhoto`).
-/// - Vista previa pequeña: `sendPhoto` si va en claro; si va cifrada,
-///   `sendDocument` con `<nombre>.preview.jpg.aes` (Telegram no puede
-///   mostrar un JPEG cifrado, y no se filtra ninguna miniatura en claro).
-/// - Por defecto todo va cifrado AES-256-GCM (`.aes`); solo va en claro
+/// - Nombre opaco: en Telegram todo se sube como `<aleatorio>.bin`,
+///   sin nombre original ni extensión real, y el pie tampoco lleva
+///   nombre, fecha ni dispositivo. La correspondencia con el nombre
+///   real vive solo en el histórico local/WebDAV. Descifrar fuera de
+///   la app sigue igual: el contenido es el formato WDF1 de siempre.
+/// - Vista previa pequeña: documento opaco igual que el original
+///   (si va cifrada, Telegram no puede mostrarla y no se filtra
+///   ninguna miniatura en claro).
+/// - Por defecto todo va cifrado AES-256-GCM; solo va en claro
 ///   si el usuario desactiva explícitamente el interruptor en ajustes.
 /// - Tema/hilo del grupo: `message_thread_id` si está configurado.
 /// - Cada subida se anota en el JSON local y se duplica al WebDAV del
@@ -318,13 +323,9 @@ class TelegramService {
     if (size > maxBytes) {
       throw TelegramException('tooLarge', name);
     }
-    final caption = _caption(
-      name: name,
-      date: date,
-      deviceId: deviceId,
-      deviceName: deviceName,
-      encrypted: encrypt,
-    );
+    final caption = _caption(encrypted: encrypt);
+    final remoteName = _opaqueName();
+    final previewRemoteName = _opaqueName();
 
     // 1) Vista previa pequeña.
     int? previewMessageId;
@@ -339,7 +340,7 @@ class TelegramService {
           useClient: useClient,
           method: 'sendDocument',
           field: 'document',
-          filename: '$name.preview.jpg.aes',
+          filename: previewRemoteName,
           bytes: enc,
           caption: caption,
         );
@@ -350,7 +351,7 @@ class TelegramService {
           useClient: useClient,
           method: 'sendPhoto',
           field: 'photo',
-          filename: '$name.preview.jpg',
+          filename: previewRemoteName,
           bytes: thumb,
           caption: caption,
         );
@@ -378,7 +379,7 @@ class TelegramService {
           useClient: true,
           method: 'sendDocument',
           field: 'document',
-          filename: '$name.aes',
+          filename: remoteName,
           filePath: tmp.path,
           caption: caption,
         );
@@ -390,7 +391,7 @@ class TelegramService {
         useClient: true,
         method: 'sendDocument',
         field: 'document',
-        filename: name,
+        filename: remoteName,
         filePath: file.path,
         caption: caption,
       );
@@ -405,7 +406,7 @@ class TelegramService {
         useClient: false,
         method: 'sendDocument',
         field: 'document',
-        filename: encrypt ? '$name.aes' : name,
+        filename: remoteName,
         bytes: payload,
         caption: caption,
       );
@@ -428,23 +429,34 @@ class TelegramService {
       originalFileUniqueId: msg.fileUniqueId,
       previewMessageId: previewMessageId,
       previewFileId: previewFileId,
+      remoteName: remoteName,
+      chatId: useClient
+          ? int.tryParse(WdFotosSettings.telegramTargetChatId)
+          : int.tryParse(_chatId),
+      chatTitle: useClient
+          ? (WdFotosSettings.telegramTargetChatTitle.isEmpty
+              ? 'Mensajes guardados'
+              : WdFotosSettings.telegramTargetChatTitle)
+          : null,
     ));
     return true;
   }
 
+  /// Nombre opaco aleatorio para Telegram: 24 caracteres hex y
+  /// extensión neutra .bin, sin pista del nombre ni del tipo real.
+  static String _opaqueName() {
+    final rnd = Random.secure();
+    final hex = List.generate(
+            12, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '$hex.bin';
+  }
+
   static String _caption({
-    required String name,
-    required String date,
-    required String deviceId,
-    required String deviceName,
     required bool encrypted,
   }) {
-    final shortId = deviceId.length > 8 ? deviceId.substring(0, 8) : deviceId;
-    final text = '$name\n'
-        '${date.substring(0, 10)} · $deviceName ($shortId)'
-        '${encrypted ? ' · AES-256-GCM' : ''}\n'
-        'wdFotos|v1|device=$deviceId|enc=${encrypted ? 1 : 0}';
-    return text.length > 1024 ? text.substring(0, 1024) : text;
+    // Pie sin pistas: ni nombre, ni fecha, ni dispositivo.
+    return 'wdFotos${encrypted ? ' · AES-256-GCM' : ''}';
   }
 
   /// Envía por la vía que toque: cliente de cuenta (archivo en disco,
@@ -471,13 +483,29 @@ class TelegramService {
     File? tmp;
     if (path == null) {
       final tmpDir = await getTemporaryDirectory();
-      tmp = File(
-          '${tmpDir.path}/wdfotos_${DateTime.now().millisecondsSinceEpoch}_$filename');
+      tmp = File('${tmpDir.path}/$filename');
       await tmp.writeAsBytes(bytes!, flush: true);
       path = tmp.path;
     }
+    // TDLib usa el nombre del archivo en disco como nombre en
+    // Telegram: si el original va en claro hay que presentarlo con
+    // el nombre opaco (enlace simbólico, sin copiar gigas).
+    Link? link;
+    if (filePath != null &&
+        !filePath.endsWith('/$filename')) {
+      final tmpDir = await getTemporaryDirectory();
+      link = Link('${tmpDir.path}/$filename');
+      try {
+        if (await link.exists()) await link.delete();
+        await link.create(filePath);
+        path = link.path;
+      } catch (_) {
+        link = null;
+      }
+    }
     try {
-      final chatId = int.tryParse(_chatId);
+      final targetId = int.tryParse(WdFotosSettings.telegramTargetChatId);
+      final chatId = targetId ?? int.tryParse(_chatId);
       final sent = await TelegramClientService.instance.sendDocument(
         filePath: path,
         caption: caption,
@@ -491,6 +519,7 @@ class TelegramService {
       );
     } finally {
       if (tmp != null && await tmp.exists()) await tmp.delete();
+      if (link != null && await link.exists()) await link.delete();
     }
   }
 
