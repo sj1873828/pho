@@ -2,6 +2,8 @@
 >
 > — Ángel
 >
+> **wdFotos 1.0.7:** la preview de cada archivo subido a Telegram se guarda internamente en la app (soporte privado, `telegram_previews/tg_<chat>_<mensaje>.jpg`, unida al identificador del archivo) y se muestra en Nube → Telegram; si falta en este dispositivo se regenera sola al abrir la vista (copia local, vista previa de Telegram u original reducido). Con URL WebDAV especificada, el índice y las previews se guardan en esa ruta (`telegram_previews/` junto al JSON) y otro dispositivo los descarga a su caché interna al sincronizar. La vista de Telegram muestra un diagnóstico con las entradas del índice y las previews presentes.
+>
 > **wdFotos 1.0.6:** la previsualización de Telegram en Nube regenera las miniaturas que falten desde la vista previa subida y el índice se relee siempre; fuera el mensaje en chino al abrir; la barra de acciones de selección ya no se queda fija sobre las pestañas; y botón «Swipe para borrar» también al elegir carpeta local en Sincronizar, a la izquierda de «Elegir».
 >
 > **wdFotos 1.0.5:** Nube muestra lo subido a Telegram con selector de fuente (nube actual / Telegram) e índice local JSON con miniaturas; tocar una entrada descarga y abre el original (vídeo tras descarga completa, descifrando si va cifrado); botón para subir el índice a WebDAV; selector de destino con «50 últimos canales, grupos y usuarios utilizados» y opción de ver todos; subidas sin ningún texto; y modo «Swipe para borrar» en Inicio, Local, Nube y álbumes (izquierda borra, derecha guarda, confirmación final antes de borrar).
