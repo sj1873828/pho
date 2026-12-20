@@ -50,7 +50,7 @@ class SettingModel extends ChangeNotifier {
   String viewMode = 'movil'; // movil | tv
   bool notificationsEnabled = false;
   int parallelUploads = 3;
-  String localViewStyle = 'grid';
+  String localViewStyle = 'sections';
   String cloudViewStyle = 'grid';
   String syncFilterType = 'all'; // all | photos | videos
   String syncFromDate = ''; // yyyy-MM-dd, vacío = sin límite
