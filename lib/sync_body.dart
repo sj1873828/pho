@@ -71,6 +71,8 @@ class SyncBodyState extends State<SyncBody> {
     _scrollSubject.close();
   }
 
+  // Flexible buttons: long labels (e.g. Spanish) wrap to two lines
+  // instead of overflowing their half-screen button.
   Widget _settingButton(
       IconData icon, String label, VoidCallback onPressed, bool left) {
     return Expanded(
