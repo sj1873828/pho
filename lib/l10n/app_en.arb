@@ -401,5 +401,8 @@
   "swipeVideoPlayFailed": "Could not play the video",
   "swipeClose": "Close",
   "cloudSourceTelegram": "Telegram",
-  "telegramNoHistoryHint": "Only photos and videos you upload to Telegram from the app will appear here, with their thumbnail."
+  "telegramNoHistoryHint": "Only photos and videos you upload to Telegram from the app will appear here, with their thumbnail.",
+  "telegramDiagEntries": "Entries in the index",
+  "telegramDiagPreviews": "Previews on this device",
+  "telegramDiagRegenerating": "regenerating previews…"
 }
