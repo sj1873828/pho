@@ -73,8 +73,8 @@ class SyncBodyState extends State<SyncBody> {
 
   // Flexible buttons: long labels (e.g. Spanish) wrap to two lines
   // instead of overflowing their half-screen button.
-  Widget _settingButton(
-      IconData icon, String label, VoidCallback onPressed, bool left) {
+  Widget _settingButton(BuildContext ctx, IconData icon, String label,
+      VoidCallback onPressed, bool left) {
     return Expanded(
       child: Container(
         height: 72,
@@ -111,21 +111,21 @@ class SyncBodyState extends State<SyncBody> {
     );
   }
 
-  Widget settingRows() {
+  Widget settingRows(BuildContext ctx) {
     return Column(
       children: [
         Row(
           children: [
-            _settingButton(Icons.folder_outlined, l10n.localFolder, () {
+            _settingButton(ctx, Icons.folder_outlined, l10n.localFolder, () {
               Navigator.push(
-                context,
+                ctx,
                 MaterialPageRoute(
                     builder: (context) => const ChooseAlbumRoute()),
               );
             }, true),
-            _settingButton(Icons.cloud_outlined, l10n.cloudStorage, () {
+            _settingButton(ctx, Icons.cloud_outlined, l10n.cloudStorage, () {
               Navigator.push(
-                  context,
+                  ctx,
                   MaterialPageRoute(
                     builder: (context) => const SettingStorageRoute(),
                   ));
@@ -136,18 +136,18 @@ class SyncBodyState extends State<SyncBody> {
           Row(
             children: [
               if (Platform.isAndroid || Platform.isIOS)
-                _settingButton(
+                _settingButton(ctx,
                     Icons.cloud_sync_outlined, l10n.backgroundSync, () {
                   Navigator.push(
-                    context,
+                    ctx,
                     MaterialPageRoute(
                         builder: (context) =>
                             const BackgroundSyncSettingRoute()),
                   );
                 }, true),
-              _settingButton(Icons.settings_outlined, l10n.settings, () {
+              _settingButton(ctx, Icons.settings_outlined, l10n.settings, () {
                 Navigator.push(
-                  context,
+                  ctx,
                   MaterialPageRoute(
                       builder: (context) => const SettingsRoute()),
                 );
@@ -375,7 +375,7 @@ class SyncBodyState extends State<SyncBody> {
       body: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          settingRows(),
+          settingRows(context),
           Row(
             children: [
               Container(
