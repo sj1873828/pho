@@ -284,5 +284,121 @@
   "importFullBackupDesc": "Restores a .wdfotos file with everything, including the Telegram session",
   "backupPassword": "Backup password",
   "backupWarning": "This file is equivalent to full access to your Telegram account and your clouds. Keep it like a password and do not share it.",
-  "backupFailed": "Backup failed (wrong password?)"
+  "backupFailed": "Backup failed (wrong password?)",
+  "telegramRecentChats50": "50 most recently used channels, groups and users",
+  "telegramShowAllChats": "Show all",
+  "telegramShowAllChatsDesc": "Full list of channels, groups and chats (slower)",
+  "telegramPushWebDavIndex": "Upload index to WebDAV",
+  "telegramWebDavNotConfigured": "No WebDAV is configured for the Telegram index: fill in the WebDAV URL",
+  "telegramWebDavPushOk": "Index uploaded to WebDAV",
+  "telegramWebDavPushFailed": "Could not upload the index to WebDAV",
+  "telegramDownloading": "Downloading from Telegram",
+  "telegramDownloadUnavailable": "Could not download the original from Telegram",
+  "telegramDecryptFailed": "Could not decrypt: the encryption password does not match or the file is damaged",
+  "swipeDelete": "Swipe to delete",
+  "swipeKeep": "Keep",
+  "swipeUndo": "Undo",
+  "swipeHint": "Swipe left to delete, right to keep",
+  "swipeEmpty": "Nothing to review here",
+  "swipeProgress": "{current} of {total}",
+  "@swipeProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeToDelete": "{count} to delete",
+  "@swipeToDelete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeKept": "{count} kept",
+  "@swipeKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeSpaceToFree": "{size} to free",
+  "@swipeSpaceToFree": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeConfirmTitle": "Delete {count} items?",
+  "@swipeConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeConfirmBody": "About {size} will be freed. This cannot be undone.",
+  "@swipeConfirmBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeDiscardAndExit": "Exit without deleting",
+  "swipeDeleteNow": "Delete {count}",
+  "@swipeDeleteNow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeDeleting": "Deleting…",
+  "swipeDoneTitle": "Review finished",
+  "swipeMarkedSummary": "Kept: {kept} · Marked for deletion: {marked} · Space to free: {size}",
+  "@swipeMarkedSummary": {
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "marked": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeSummary": "Kept: {kept} · Deleted: {deleted} · Space freed: {size}",
+  "@swipeSummary": {
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "deleted": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeDeleteFailed": "{count} items could not be deleted",
+  "@swipeDeleteFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeVideoPlayFailed": "Could not play the video",
+  "swipeClose": "Close",
+  "cloudSourceTelegram": "Telegram"
 }
