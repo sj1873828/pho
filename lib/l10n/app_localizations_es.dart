@@ -718,6 +718,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get telegramConnect => "Conectar cuenta";
+  String get telegramConnecting => "Conectando con Telegram…";
+  String get telegramMissingClientFields => "Faltan api_id, api_hash o teléfono. Crea tu api_id y tu api_hash en my.telegram.org y rellena los tres campos.";
 
   @override
   String get telegramCode => "Código de Telegram";
