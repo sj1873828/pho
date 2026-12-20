@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
-import 'package:handy_tdlib_next/handy_tdlib_next.dart';
+// Con prefijo: el paquete exporta miles de clases TDLib (File, Error…)
+// que chocan con dart:io y Flutter si se importan sin prefijo.
+import 'package:handy_tdlib_next/handy_tdlib_next.dart' as td;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:img_syncer/wdfotos_settings.dart';
@@ -393,19 +395,19 @@ void _tdlibIsolateMain(SendPort toMain) {
   var ready = false;
   inbox.listen((dynamic message) {
     if (message is String && ready) {
-      TdPlugin.instance.tdSend(clientId, message);
+      td.TdPlugin.instance.tdSend(clientId, message);
     }
   });
   () async {
     try {
-      await TdPlugin.initialize();
-      clientId = TdPlugin.instance.tdCreateClientId();
+      await td.TdPlugin.initialize();
+      clientId = td.TdPlugin.instance.tdCreateClientId();
       ready = true;
       // Primera petición vacía para que TDLib empiece a emitir estados.
-      TdPlugin.instance.tdSend(
+      td.TdPlugin.instance.tdSend(
           clientId, jsonEncode(<String, dynamic>{'@type': 'getOption', 'name': 'version'}));
       while (true) {
-        final raw = TdPlugin.instance.tdReceive(1);
+        final raw = td.TdPlugin.instance.tdReceive(1);
         if (raw != null && raw.isNotEmpty) {
           toMain.send(raw);
         }
