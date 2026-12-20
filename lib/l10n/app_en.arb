@@ -400,5 +400,6 @@
   },
   "swipeVideoPlayFailed": "Could not play the video",
   "swipeClose": "Close",
-  "cloudSourceTelegram": "Telegram"
+  "cloudSourceTelegram": "Telegram",
+  "telegramNoHistoryHint": "Only photos and videos you upload to Telegram from the app will appear here, with their thumbnail."
 }
