@@ -733,6 +733,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telegramConnect => "Connect account";
+  String get telegramConnecting => "Connecting to Telegram…";
+  String get telegramMissingClientFields => "Missing api_id, api_hash or phone. Create your api_id and api_hash at my.telegram.org and fill in all three fields.";
 
   @override
   String get telegramCode => "Telegram code";
