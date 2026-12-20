@@ -400,5 +400,6 @@
   },
   "swipeVideoPlayFailed": "无法播放视频",
   "swipeClose": "关闭",
-  "cloudSourceTelegram": "Telegram"
+  "cloudSourceTelegram": "Telegram",
+  "telegramNoHistoryHint": "这里只会显示你通过本应用上传到 Telegram 的照片和视频，并附带缩略图。"
 }
