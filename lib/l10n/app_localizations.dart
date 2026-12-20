@@ -1102,6 +1102,22 @@ abstract class AppLocalizations {
   String get telegramPlain;
 
   String get telegramRefreshHistory;
+
+  String get telegramClientTitle;
+  String get telegramClientDesc;
+  String get telegramApiId;
+  String get telegramApiHash;
+  String get telegramPhone;
+  String get telegramConnect;
+  String get telegramCode;
+  String get telegramSendCode;
+  String get telegramPassword2fa;
+  String get telegramLogout;
+  String get telegramSessionReady;
+  String get telegramSessionClosed;
+  String get telegramWaitCode;
+  String get telegramWaitPassword;
+  String get sectionsView;
 }
 
 class _AppLocalizationsDelegate
