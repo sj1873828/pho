@@ -1,13 +1,16 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:pointycastle/export.dart';
 
 import 'package:img_syncer/asset.dart';
 import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/telegram_client_service.dart';
 import 'package:img_syncer/telegram_db.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 
@@ -77,6 +80,39 @@ class TelegramCrypto {
     return result.toBytes();
   }
 
+  /// Cifra [input] a [output] por trozos, sin cargar el archivo
+  /// entero en RAM (para vídeos grandes de la vía cliente, hasta
+  /// 2 GB). El formato resultante es el mismo WDF1 de [encrypt].
+  static Future<void> encryptFile(
+      File input, File output, String password) async {
+    final rnd = Random.secure();
+    final salt =
+        Uint8List.fromList(List.generate(16, (_) => rnd.nextInt(256)));
+    final nonce =
+        Uint8List.fromList(List.generate(12, (_) => rnd.nextInt(256)));
+    final cipher = GCMBlockCipher(AESEngine());
+    cipher.init(true,
+        AEADParameters(KeyParameter(_key(password, salt)), 128, nonce, _aad));
+    final sink = output.openWrite();
+    try {
+      sink.add(_magic);
+      sink.add(salt);
+      sink.add(nonce);
+      await for (final chunk in input.openRead()) {
+        final bytes =
+            chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
+        final out = Uint8List(cipher.getOutputSize(bytes.length));
+        final len = cipher.processBytes(bytes, 0, bytes.length, out, 0);
+        if (len > 0) sink.add(Uint8List.sublistView(out, 0, len));
+      }
+      final tail = Uint8List(16);
+      final tailLen = cipher.doFinal(tail, 0);
+      if (tailLen > 0) sink.add(Uint8List.sublistView(tail, 0, tailLen));
+    } finally {
+      await sink.close();
+    }
+  }
+
   static Uint8List decrypt(Uint8List data, String password) {
     if (data.length < 4 + 16 + 12 + 16 ||
         data[0] != _magic[0] ||
@@ -98,10 +134,11 @@ class TelegramCrypto {
   }
 }
 
-/// Subida a Telegram con la Bot API.
+/// Subida a Telegram: con cliente de cuenta (TDLib, hasta 2 GB) si
+/// la sesión está iniciada, y si no con la Bot API (50 MB).
 ///
-/// - Original SIEMPRE con `sendDocument` (calidad original, sin la
-///   compresión de `sendPhoto`); límite de la Bot API: 50 MB por bot.
+/// - Original SIEMPRE como documento (calidad original, sin la
+///   compresión de `sendPhoto`).
 /// - Vista previa pequeña: `sendPhoto` si va en claro; si va cifrada,
 ///   `sendDocument` con `<nombre>.preview.jpg.aes` (Telegram no puede
 ///   mostrar un JPEG cifrado, y no se filtra ninguna miniatura en claro).
@@ -125,9 +162,20 @@ class TelegramService {
     }
   }
 
+  /// true si se puede subir con la cuenta cliente (sesión lista).
+  static Future<bool> _useClient() async {
+    if (!WdFotosSettings.telegramClientConfigured) return false;
+    return TelegramClientService.instance.ensureAuthorized();
+  }
+
   /// Comprueba token/chat con getMe + getChat. Devuelve el nombre del bot.
   static Future<String> testConnection() async {
     _requireConfigured();
+    if (!WdFotosSettings.telegramBotConfigured) {
+      final ok = await _useClient();
+      if (!ok) throw TelegramException('notConfigured');
+      return WdFotosSettings.telegramPhone;
+    }
     final me = await _getJson('getMe');
     await _getJson('getChat', {'chat_id': _chatId});
     final result = me['result'];
@@ -206,6 +254,7 @@ class TelegramService {
       throw TelegramException('needPassword');
     }
     await refreshDb();
+    final useClient = await _useClient();
     final deviceId = await TelegramDevice.id();
     final deviceName = await TelegramDevice.name();
     final result = TelegramUploadResult();
@@ -220,6 +269,7 @@ class TelegramService {
           deviceId: deviceId,
           deviceName: deviceName,
           skipIfKnown: onlyNew,
+          useClient: useClient,
         );
         if (uploaded) {
           result.uploaded++;
@@ -246,6 +296,7 @@ class TelegramService {
     required String deviceId,
     required String deviceName,
     required bool skipIfKnown,
+    required bool useClient,
   }) async {
     final entity = asset.local;
     if (entity == null) {
@@ -262,7 +313,9 @@ class TelegramService {
     if (skipIfKnown && TelegramDb.instance.containsFingerprint(fingerprint)) {
       return false;
     }
-    if (size > maxBotFileBytes) {
+    final maxBytes =
+        useClient ? TelegramClientService.maxClientFileBytes : maxBotFileBytes;
+    if (size > maxBytes) {
       throw TelegramException('tooLarge', name);
     }
     final caption = _caption(
@@ -282,7 +335,8 @@ class TelegramService {
     if (thumb != null && thumb.isNotEmpty) {
       if (encrypt) {
         final enc = TelegramCrypto.encrypt(thumb, password);
-        final msg = await _sendFile(
+        final msg = await _sendPayload(
+          useClient: useClient,
           method: 'sendDocument',
           field: 'document',
           filename: '$name.preview.jpg.aes',
@@ -292,7 +346,8 @@ class TelegramService {
         previewMessageId = msg.messageId;
         previewFileId = msg.fileId;
       } else {
-        final msg = await _sendFile(
+        final msg = await _sendPayload(
+          useClient: useClient,
           method: 'sendPhoto',
           field: 'photo',
           filename: '$name.preview.jpg',
@@ -305,19 +360,56 @@ class TelegramService {
     }
 
     // 2) Original en calidad completa, como documento.
-    final originalBytes = await file.readAsBytes();
-    final payload =
-        encrypt ? TelegramCrypto.encrypt(originalBytes, password) : originalBytes;
-    if (payload.length > maxBotFileBytes) {
-      throw TelegramException('tooLarge', name);
+    // Con cliente y cifrado se cifra a archivo temporal por trozos
+    // (sin cargar vídeos grandes en RAM); en claro se sube el
+    // archivo tal cual. Con bot se mantiene el envío en memoria.
+    _SentFile msg;
+    if (useClient && encrypt) {
+      final tmpDir = await getTemporaryDirectory();
+      final tmp = File(
+          '${tmpDir.path}/wdfotos_${DateTime.now().millisecondsSinceEpoch}.aes');
+      try {
+        await TelegramCrypto.encryptFile(file, tmp, password);
+        if (await tmp.length() >
+            TelegramClientService.maxClientFileBytes) {
+          throw TelegramException('tooLarge', name);
+        }
+        msg = await _sendPayload(
+          useClient: true,
+          method: 'sendDocument',
+          field: 'document',
+          filename: '$name.aes',
+          filePath: tmp.path,
+          caption: caption,
+        );
+      } finally {
+        if (await tmp.exists()) await tmp.delete();
+      }
+    } else if (useClient) {
+      msg = await _sendPayload(
+        useClient: true,
+        method: 'sendDocument',
+        field: 'document',
+        filename: name,
+        filePath: file.path,
+        caption: caption,
+      );
+    } else {
+      final originalBytes = await file.readAsBytes();
+      final payload =
+          encrypt ? TelegramCrypto.encrypt(originalBytes, password) : originalBytes;
+      if (payload.length > maxBotFileBytes) {
+        throw TelegramException('tooLarge', name);
+      }
+      msg = await _sendPayload(
+        useClient: false,
+        method: 'sendDocument',
+        field: 'document',
+        filename: encrypt ? '$name.aes' : name,
+        bytes: payload,
+        caption: caption,
+      );
     }
-    final msg = await _sendFile(
-      method: 'sendDocument',
-      field: 'document',
-      filename: encrypt ? '$name.aes' : name,
-      bytes: payload,
-      caption: caption,
-    );
 
     await TelegramDb.instance.upsert(TelegramEntry(
       key: '$deviceId:${entity.id}',
@@ -353,6 +445,53 @@ class TelegramService {
         '${encrypted ? ' · AES-256-GCM' : ''}\n'
         'wdFotos|v1|device=$deviceId|enc=${encrypted ? 1 : 0}';
     return text.length > 1024 ? text.substring(0, 1024) : text;
+  }
+
+  /// Envía por la vía que toque: cliente de cuenta (archivo en disco,
+  /// hasta 2 GB; los bytes pequeños se vuelcan a temporal) o bot.
+  static Future<_SentFile> _sendPayload({
+    required bool useClient,
+    required String method,
+    required String field,
+    required String filename,
+    Uint8List? bytes,
+    String? filePath,
+    required String caption,
+  }) async {
+    if (!useClient) {
+      return _sendFile(
+        method: method,
+        field: field,
+        filename: filename,
+        bytes: bytes!,
+        caption: caption,
+      );
+    }
+    var path = filePath;
+    File? tmp;
+    if (path == null) {
+      final tmpDir = await getTemporaryDirectory();
+      tmp = File(
+          '${tmpDir.path}/wdfotos_${DateTime.now().millisecondsSinceEpoch}_$filename');
+      await tmp.writeAsBytes(bytes!, flush: true);
+      path = tmp.path;
+    }
+    try {
+      final chatId = int.tryParse(_chatId);
+      final sent = await TelegramClientService.instance.sendDocument(
+        filePath: path,
+        caption: caption,
+        chatId: chatId,
+        topicId: _topicId,
+      );
+      return _SentFile(
+        messageId: sent.messageId,
+        fileId: sent.fileId,
+        fileUniqueId: sent.fileUniqueId,
+      );
+    } finally {
+      if (tmp != null && await tmp.exists()) await tmp.delete();
+    }
   }
 
   static Future<_SentFile> _sendFile({
