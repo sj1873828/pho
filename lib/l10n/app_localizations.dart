@@ -1196,6 +1196,12 @@ abstract class AppLocalizations {
   String get cloudSourceTelegram;
 
   String get telegramNoHistoryHint;
+
+  String get telegramDiagEntries;
+
+  String get telegramDiagPreviews;
+
+  String get telegramDiagRegenerating;
   String get sectionsView;
 }
 
