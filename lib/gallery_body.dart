@@ -282,11 +282,13 @@ class GalleryBodyState extends State<GalleryBody>
   void clearSelection() {
     _selectedIndices.clear();
     stateModel.setSelectionMode(false);
-    if (_bottomSheetController != null) {
-      _bottomSheetController?.close(); // 关闭BottomSheet
-      _bottomSheetController = null;
-    }
-    setState(() {});
+    // Anular antes de cerrar: el future `closed` de la hoja llama a
+    // clearSelection y, si el controlador seguía puesto, la barra
+    // de acciones quedaba visible para siempre sobre las pestañas.
+    final controller = _bottomSheetController;
+    _bottomSheetController = null;
+    controller?.close();
+    if (mounted) setState(() {});
   }
 
   void _showDeleteDialog(BuildContext context) {
@@ -370,6 +372,7 @@ class GalleryBodyState extends State<GalleryBody>
       xfiles.add(XFile(tempFilePath,
           name: await asset.originName(), mimeType: await asset.mimeType()));
     }
+    clearSelection();
     Share.shareXFiles(xfiles);
   }
 
@@ -569,23 +572,34 @@ class GalleryBodyState extends State<GalleryBody>
     _bottomSheetController = Scaffold.of(context).showBottomSheet(
       (BuildContext context) {
         return SizedBox(
-          height: 100,
+          height: 116,
           child: Column(
             children: [
-              // 抓手
-              Container(
+              Row(
+                children: [
+                  const Spacer(),
+                  Container(
                 margin: const EdgeInsets.symmetric(
                     vertical: AppSpacing.sm, horizontal: 0),
                 height: 4.0,
                 width: 40.0,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.extraSmall),
-                ),
+                    borderRadius:
+                        BorderRadius.circular(AppRadius.extraSmall),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: l10n.cancel,
+                    onPressed: clearSelection,
+                  ),
+                ],
               ),
               Consumer<StateModel>(
                   builder: (context, model, child) => SizedBox(
-                        height: 80,
+                        height: 68,
                         child: Row(
                           children: [
                             if (!isDesktop())
@@ -644,7 +658,12 @@ class GalleryBodyState extends State<GalleryBody>
         );
       },
     );
-    _bottomSheetController!.closed.then((value) => clearSelection());
+    final controller = _bottomSheetController!;
+    controller.closed.then((_) {
+      if (identical(_bottomSheetController, controller)) {
+        clearSelection();
+      }
+    });
   }
 
   /// Etiquetas de almacenamiento (Local) y aviso del filtro de cifrados,
