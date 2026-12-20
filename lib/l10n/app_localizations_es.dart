@@ -1,0 +1,456 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for es.
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get local => 'Local';
+
+  @override
+  String get cloud => 'Nube';
+
+  @override
+  String get sync => 'Sincronizar';
+
+  @override
+  String get cloudSync => 'Sincronización en la nube';
+
+  @override
+  String get localFolder => 'Carpeta local';
+
+  @override
+  String get cloudStorage => 'Almacenamiento en la nube';
+
+  @override
+  String get backgroundSync => 'Sincronización automática';
+
+  @override
+  String get notSync => 'sin sincronizar';
+
+  @override
+  String get unsynchronizedPhotos => 'Fotos sin sincronizar';
+
+  @override
+  String get date => 'Fecha';
+
+  @override
+  String get delete => 'Eliminar';
+
+  @override
+  String get photos => 'fotos';
+
+  @override
+  String get deleteThisPhoto => '¿Eliminar esta foto?';
+
+  @override
+  String get deleteThisPhotos => '¿Eliminar estas fotos?';
+
+  @override
+  String get cantBeUndone => 'Esta acción no se puede deshacer';
+
+  @override
+  String get download => 'Descargar';
+
+  @override
+  String get upload => 'Subir';
+
+  @override
+  String get success => 'correcto';
+
+  @override
+  String get pics => 'fotos';
+
+  @override
+  String get choose => 'Elegir';
+
+  @override
+  String get stop => 'Detener';
+
+  @override
+  String get uploading => 'Subiendo';
+
+  @override
+  String get downloading => 'Descargando';
+
+  @override
+  String get uploadFailed => 'Error al subir';
+
+  @override
+  String get uploaded => 'Subido';
+
+  @override
+  String get notUploaded => 'Sin subir';
+
+  @override
+  String get chooseAlbum => 'Elegir álbum';
+
+  @override
+  String get storageSetting => 'Ajustes de almacenamiento';
+
+  @override
+  String get remoteStorageType => 'Tipo de almacenamiento remoto';
+
+  @override
+  String get samvbaServerAddress => 'Dirección del servidor Samba';
+
+  @override
+  String get username => 'Usuario';
+
+  @override
+  String get password => 'Contraseña';
+
+  @override
+  String get share => 'Compartir';
+
+  @override
+  String get rootPath => 'Ruta raíz (tus fotos se subirán a esta ruta)';
+
+  @override
+  String get optional => 'opcional';
+
+  @override
+  String get testStorage => 'Probar almacenamiento';
+
+  @override
+  String get save => 'Guardar';
+
+  @override
+  String get enableBackgroundSync => 'Activar sincronización en segundo plano';
+
+  @override
+  String get syncOnlyOnWifi => 'Sincronizar solo con WIFI';
+
+  @override
+  String get syncInterval => 'Intervalo de sincronización';
+
+  @override
+  String get minite => 'minuto';
+
+  @override
+  String get hour => 'hora';
+
+  @override
+  String get day => 'día';
+
+  @override
+  String get week => 'semana';
+
+  @override
+  String get month => 'mes';
+
+  @override
+  String get year => 'año';
+
+  @override
+  String get chineseday => '';
+
+  @override
+  String get yes => 'Sí';
+
+  @override
+  String get cancel => 'Cancelar';
+
+  @override
+  String get permissionDenied => 'Permiso denegado';
+
+  @override
+  String get setLocalFirst => 'Configura primero la carpeta local';
+
+  @override
+  String get downloadFailed => 'Error al descargar';
+
+  @override
+  String get storageNotSetted => 'El almacenamiento remoto no está configurado, configúralo primero';
+
+  @override
+  String get successfullyUpload => 'Subida correcta';
+
+  @override
+  String get testSuccess => 'Prueba correcta, ya puedes guardar';
+
+  @override
+  String get connectFailed => 'Error de conexión con el almacenamiento';
+
+  @override
+  String get selectRoot => 'Seleccionar ruta raíz';
+
+  @override
+  String get currentPath => 'Ruta actual';
+
+  @override
+  String get refreshingPleaseWait => 'Comparando tus fotos locales y de la nube; puede tardar si es la primera vez o hay muchas fotos. Ten paciencia y espera.......';
+
+  @override
+  String get setRemoteStroage => 'Configura primero el almacenamiento en la nube';
+
+  @override
+  String get needPermision => 'Se necesita permiso para acceder a las fotos';
+
+  @override
+  String get gotoSystemSetting => 'Para ver el álbum del sistema debes conceder acceso a la fototeca. Si hace falta, ve a los ajustes del sistema y concede el permiso de acceso a la fototeca.';
+
+  @override
+  String get openSetting => 'Abrir ajustes';
+
+  @override
+  String get advancedSetting => 'Avanzado';
+
+  @override
+  String get goToSet => 'Ir a configurar';
+
+  @override
+  String get streamFallbackDownload => 'La reproducción en línea ha fallado, descargando para reproducir';
+
+  @override
+  String get dataDirWarning => 'Modificar la estructura de directorios solo cambiará los archivos que se suban en el futuro, no los ya subidos.';
+
+  @override
+  String get dirType01 => 'Varios niveles por fecha';
+
+  @override
+  String get dirType02 => 'Un nivel por fecha';
+
+  @override
+  String get tapToSet => 'Toca para configurar';
+
+  @override
+  String get longPressToCancel => 'Mantén pulsado para cancelar';
+
+  @override
+  String get jumpTo => 'Ir a';
+
+  @override
+  String get jumpToByDate => 'Ir a';
+
+  @override
+  String get onlyCamera => 'Solo cámara';
+
+  @override
+  String get unlockAllAdvancedFeatures => 'Desbloquear todas las funciones';
+
+  @override
+  String get browseInRecents => 'Puedes verlas en recientes';
+
+  @override
+  String get failedTooMany => 'Demasiados fallos, sincronización detenida';
+
+  @override
+  String get refreshing => 'Actualizando fotos, espera...';
+
+  @override
+  String get settings => 'Ajustes';
+
+  @override
+  String get desktopStorageSettingDesc => 'Configura el almacenamiento en red para ver las fotos que has guardado con Pho';
+
+  @override
+  String get zoomIn => 'Acercar';
+
+  @override
+  String get zoomOut => 'Alejar';
+
+  @override
+  String get about => 'Acerca de';
+
+  @override
+  String get appVersion => 'Versión de la aplicación';
+
+  @override
+  String get releaseStorage => 'Liberar almacenamiento';
+
+  @override
+  String get deleteSynced => 'Eliminar fotos sincronizadas';
+
+  @override
+  String get youHaveSynced => 'Has sincronizado';
+
+  @override
+  String get photosInCloud => 'fotos o vídeos';
+
+  @override
+  String get canDeleteNow => 'Ya puedes eliminarlas para ahorrar espacio';
+
+  @override
+  String get canBrowserAnyTime => 'Puedes verlas en calidad original en el almacenamiento en la nube en cualquier momento';
+
+  @override
+  String get pleaseConfirmBeforeDelete => 'Asegúrate de haber guardado estas fotos en la nube antes de eliminarlas, porque después no se podrán recuperar';
+
+  @override
+  String get installHEVCExtention => 'Si los formatos HEIC o HEVC no se ven bien, instala «HEVC Video Extension» en Microsoft Store';
+
+  @override
+  String get openMSStore => 'Instalar';
+
+  @override
+  String get clearCache => 'Borrar caché';
+
+  @override
+  String get clearCacheDescription => 'Esta operación solo borrará la caché de imágenes y no eliminará ninguna configuración. ¿Seguro que quieres borrar la caché?';
+
+  @override
+  String get clearCacheSuccess => 'Caché borrada correctamente';
+
+  @override
+  String get clearCacheFailed => 'Error al borrar la caché';
+
+  @override
+  String get offline => 'Sin conexión';
+
+  @override
+  String get noLocalPhotos => 'No se han encontrado fotos';
+
+  @override
+  String get noCloudPhotos => 'No hay fotos en la nube';
+
+  @override
+  String get refreshUnsynchronizedPhotos => 'Actualizar fotos sin sincronizar';
+
+  @override
+  String get onboardingWelcome => 'Bienvenido a Pho';
+
+  @override
+  String get onboardingWelcomeDesc => 'Tu herramienta de sincronización de fotos sin servidor';
+
+  @override
+  String get onboardingSyncTitle => 'Sincroniza con tu almacenamiento';
+
+  @override
+  String get onboardingSyncDesc => 'Admite SMB, WebDAV y NFS. Fotos organizadas por fecha automáticamente';
+
+  @override
+  String get onboardingPrivacyTitle => 'Tus datos, tu control';
+
+  @override
+  String get onboardingPrivacyDesc => 'Sin servidor ni base de datos. Los archivos van directos a tu almacenamiento en red';
+
+  @override
+  String get onboardingSkip => 'Omitir';
+
+  @override
+  String get onboardingNext => 'Siguiente';
+
+  @override
+  String get onboardingGetStarted => 'Empezar';
+
+  @override
+  String get onboardingPermissionTitle => 'Se necesita acceso a las fotos';
+
+  @override
+  String get onboardingPermissionDesc => 'Pho necesita acceso a tu fototeca para ver y sincronizar fotos';
+
+  @override
+  String get onboardingGrantPermission => 'Conceder permiso';
+
+  @override
+  String get onboardingLater => 'Configurar después';
+
+  @override
+  String get onboardingStorageTitle => 'Configurar almacenamiento en la nube (opcional)';
+
+  @override
+  String get onboardingStorageDesc => 'Puedes configurarlo ahora o después en Ajustes';
+
+  @override
+  String get onboardingSetupStorage => 'Configurar almacenamiento';
+
+  @override
+  String get onboardingComplete => 'Hecho';
+
+  @override
+  String get settingsBasic => 'Básico';
+
+  @override
+  String get settingsUtilities => 'Utilidades';
+
+  @override
+  String get monthlyPlan => 'Mensual';
+
+  @override
+  String get yearlyPlan => 'Anual';
+
+  @override
+  String get lifetimePlan => 'De por vida';
+
+  @override
+  String perMonth(Object price) {
+    return '$price/mes';
+  }
+
+  @override
+  String perYear(Object price) {
+    return '$price/año';
+  }
+
+  @override
+  String get oneTime => 'Pago único';
+
+  @override
+  String savePercent(Object percent) {
+    return 'Ahorra $percent%';
+  }
+
+  @override
+  String get recommended => 'Recomendado';
+
+  @override
+  String get bestValue => 'Mejor precio';
+
+  @override
+  String get mostFlexible => 'Más flexible';
+
+  @override
+  String get subscribe => 'Suscribirse';
+
+  @override
+  String get termsOfUse => 'Condiciones de uso';
+
+  @override
+  String get iosBackgroundSyncDescription => 'La sincronización en segundo plano de iOS la programa el sistema automáticamente al cargar, sin intervalo manual';
+
+  @override
+  String get notificationDenied => 'Permiso de notificaciones no concedido; la sincronización funciona pero sin avisos';
+
+  @override
+  String get backgroundRefreshDisabledTitle => 'La actualización en segundo plano está desactivada';
+
+  @override
+  String get backgroundRefreshDisabledDesc => 'No se puede iniciar la sincronización en segundo plano. Ve a Ajustes -> Pho para activar la actualización en segundo plano y después a Ajustes -> General -> Actualización en segundo plano para confirmar que está activada en general';
+
+  @override
+  String get backgroundRefreshDisabledAction => 'Abrir ajustes de Pho';
+
+  @override
+  String get bgSyncSuccessNotificationTitle => 'Sincronización en segundo plano de Pho';
+
+  @override
+  String bgSyncSuccessNotificationBody(int count) {
+    return '$count fotos sincronizadas correctamente';
+  }
+
+  @override
+  String bgSyncSuccessNotificationBodyWithFailures(int succeeded, int failed) {
+    return '$succeeded fotos sincronizadas correctamente ($failed con error)';
+  }
+
+  @override
+  String get log => 'Registro';
+
+  @override
+  String get copiedToClipboard => 'Copiado al portapapeles';
+
+  @override
+  String get skipTlsVerification => 'Omitir la verificación del certificado TLS';
+
+  @override
+  String get skipTlsWarning => '⚠️ Omitir la verificación es un riesgo de seguridad';
+
+  @override
+  String get notImplemented => 'No implementado';
+
+}

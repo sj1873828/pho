@@ -453,4 +453,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String bgSyncSuccessNotificationBodyWithFailures(int succeeded, int failed) {
     return 'Successfully synced $succeeded photos ($failed failed)';
   }
+
+  @override
+  String get log => 'Log';
+
+  @override
+  String get copiedToClipboard => 'Copied to clipboard';
+
+  @override
+  String get skipTlsVerification => 'Skip TLS certificate verification';
+
+  @override
+  String get skipTlsWarning => '⚠️ Skipping verification is a security risk';
+
+  @override
+  String get notImplemented => 'Not implemented';
 }

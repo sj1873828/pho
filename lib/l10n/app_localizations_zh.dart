@@ -440,4 +440,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String bgSyncSuccessNotificationBodyWithFailures(int succeeded, int failed) {
     return '成功同步 $succeeded 张照片（$failed 张失败）';
   }
+
+  @override
+  String get log => '日志';
+
+  @override
+  String get copiedToClipboard => '已复制到剪贴板';
+
+  @override
+  String get skipTlsVerification => '跳过 TLS 证书验证';
+
+  @override
+  String get skipTlsWarning => '⚠️ 跳过验证有安全风险';
+
+  @override
+  String get notImplemented => '未实现';
 }
