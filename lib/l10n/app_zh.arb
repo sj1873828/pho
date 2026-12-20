@@ -284,5 +284,121 @@
   "importFullBackupDesc": "恢复 .wdfotos 文件中的全部内容，包括 Telegram 会话",
   "backupPassword": "备份密码",
   "backupWarning": "此文件等同于对你的 Telegram 账户和云的完全访问权限。请像密码一样保管，不要分享。",
-  "backupFailed": "备份失败（密码错误？）"
+  "backupFailed": "备份失败（密码错误？）",
+  "telegramRecentChats50": "最近使用的 50 个频道、群组和用户",
+  "telegramShowAllChats": "查看全部",
+  "telegramShowAllChatsDesc": "频道、群组和聊天的完整列表（较慢）",
+  "telegramPushWebDavIndex": "将索引上传到 WebDAV",
+  "telegramWebDavNotConfigured": "尚未为 Telegram 索引配置 WebDAV：请填写 WebDAV 地址",
+  "telegramWebDavPushOk": "索引已上传到 WebDAV",
+  "telegramWebDavPushFailed": "无法将索引上传到 WebDAV",
+  "telegramDownloading": "正在从 Telegram 下载",
+  "telegramDownloadUnavailable": "无法从 Telegram 下载原文件",
+  "telegramDecryptFailed": "无法解密：加密密码不匹配或文件已损坏",
+  "swipeDelete": "滑动删除",
+  "swipeKeep": "保留",
+  "swipeUndo": "撤销",
+  "swipeHint": "左滑删除，右滑保留",
+  "swipeEmpty": "这里没有可查看的内容",
+  "swipeProgress": "{current} / {total}",
+  "@swipeProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeToDelete": "待删除 {count}",
+  "@swipeToDelete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeKept": "已保留 {count}",
+  "@swipeKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeSpaceToFree": "可释放 {size}",
+  "@swipeSpaceToFree": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeConfirmTitle": "删除 {count} 项？",
+  "@swipeConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeConfirmBody": "将释放约 {size}。此操作无法撤销。",
+  "@swipeConfirmBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeDiscardAndExit": "不删除并退出",
+  "swipeDeleteNow": "删除 {count}",
+  "@swipeDeleteNow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeDeleting": "正在删除…",
+  "swipeDoneTitle": "查看完成",
+  "swipeMarkedSummary": "已保留：{kept} · 待删除：{marked} · 可释放空间：{size}",
+  "@swipeMarkedSummary": {
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "marked": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeSummary": "已保留：{kept} · 已删除：{deleted} · 已释放空间：{size}",
+  "@swipeSummary": {
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "deleted": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeDeleteFailed": "{count} 项无法删除",
+  "@swipeDeleteFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeVideoPlayFailed": "无法播放视频",
+  "swipeClose": "关闭",
+  "cloudSourceTelegram": "Telegram"
 }
