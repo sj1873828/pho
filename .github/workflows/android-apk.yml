@@ -39,11 +39,12 @@ jobs:
           gomobile bind -target=android/arm64 -androidapi 21 -ldflags "-s -w" -o android/app/libs/server.aar ./server/run
       - name: Build release APK
         run: |
+          set -o pipefail
           flutter --version
           flutter pub get
           flutter build apk --release --split-per-abi --target-platform android-arm64 2>&1 | tee build.log
-      - name: Upload build log on failure
-        if: failure()
+      - name: Upload build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pho-build-log
