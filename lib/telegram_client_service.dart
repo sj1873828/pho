@@ -66,9 +66,13 @@ class TelegramClientService {
     if (_isolate != null || _starting) return;
     if (!WdFotosSettings.telegramClientConfigured) {
       authState.value = 'closed';
+      lastError.value =
+          'Faltan api_id, api_hash o teléfono: créalos en my.telegram.org y rellena los tres campos.';
       return;
     }
     _starting = true;
+    authState.value = 'connecting';
+    lastError.value = '';
     try {
       final support = await getApplicationSupportDirectory();
       _databaseDirectory = '${support.path}/tdlib';
@@ -80,6 +84,20 @@ class TelegramClientService {
         _fromIsolate!.sendPort,
         debugName: 'tdlib',
       );
+      // Por si el primer updateAuthorizationState se perdió: se pide
+      // el estado y se procesa igual que un update.
+      Future<void>.delayed(const Duration(seconds: 2), () async {
+        if (authState.value != 'connecting') return;
+        try {
+          final state = await _request(<String, dynamic>{
+            '@type': 'getAuthorizationState',
+          });
+          _onAuthState(state['@type']?.toString() ?? '');
+        } catch (e) {
+          lastError.value = e.toString();
+          authState.value = 'error';
+        }
+      });
     } catch (e) {
       lastError.value = e.toString();
       authState.value = 'error';
@@ -126,7 +144,10 @@ class TelegramClientService {
       return;
     }
     final type = obj['@type']?.toString() ?? '';
-    if (type == 'updateAuthorizationState') {
+    if (type == 'wdFotosTdlibError') {
+      lastError.value = 'Telegram: ${obj['message'] ?? 'error al arrancar'}';
+      authState.value = 'error';
+    } else if (type == 'updateAuthorizationState') {
       final state = obj['authorization_state'];
       if (state is Map) {
         _onAuthState(state['@type']?.toString() ?? '');
@@ -209,7 +230,7 @@ class TelegramClientService {
         'system_language_code': 'es',
         'device_model': 'Android',
         'system_version': '',
-        'application_version': '1.0.2',
+        'application_version': '1.0.3',
       });
     } catch (e) {
       lastError.value = e.toString();
@@ -247,9 +268,14 @@ class TelegramClientService {
   }
 
   Future<void> submitPhone(String phone) async {
+    var number = phone.trim().replaceAll(RegExp(r'[\s-]'), '');
+    // Nueve dígitos sin prefijo: se asume España (+34).
+    if (RegExp(r'^[6789]\d{8}$').hasMatch(number)) {
+      number = '+34$number';
+    }
     await _request(<String, dynamic>{
       '@type': 'setAuthenticationPhoneNumber',
-      'phone_number': phone.trim(),
+      'phone_number': number,
       'settings': <String, dynamic>{
         '@type': 'phoneNumberAuthenticationSettings',
         'allow_flash_call': false,
@@ -393,9 +419,14 @@ void _tdlibIsolateMain(SendPort toMain) {
   toMain.send(inbox.sendPort);
   var clientId = 0;
   var ready = false;
+  final queue = <String>[];
   inbox.listen((dynamic message) {
-    if (message is String && ready) {
-      td.TdPlugin.instance.tdSend(clientId, message);
+    if (message is String) {
+      if (ready) {
+        td.TdPlugin.instance.tdSend(clientId, message);
+      } else {
+        queue.add(message);
+      }
     }
   });
   () async {
@@ -403,6 +434,10 @@ void _tdlibIsolateMain(SendPort toMain) {
       await td.TdPlugin.initialize();
       clientId = td.TdPlugin.instance.tdCreateClientId();
       ready = true;
+      for (final queued in queue) {
+        td.TdPlugin.instance.tdSend(clientId, queued);
+      }
+      queue.clear();
       // Primera petición vacía para que TDLib empiece a emitir estados.
       td.TdPlugin.instance.tdSend(
           clientId, jsonEncode(<String, dynamic>{'@type': 'getOption', 'name': 'version'}));
@@ -411,13 +446,16 @@ void _tdlibIsolateMain(SendPort toMain) {
         if (raw != null && raw.isNotEmpty) {
           toMain.send(raw);
         }
+        // tdReceive bloquea el hilo: sin ceder al bucle de eventos,
+        // los mensajes del inbox (setTdlibParameters, teléfono…)
+        // nunca se procesan y conectar no hace nada. Este await es
+        // la corrección del fallo de la 1.0.2.
+        await Future<void>.delayed(Duration.zero);
       }
     } catch (e) {
       toMain.send(jsonEncode(<String, dynamic>{
-        '@type': 'updateAuthorizationState',
-        'authorization_state': <String, dynamic>{
-          '@type': 'authorizationStateClosed'
-        },
+        '@type': 'wdFotosTdlibError',
+        'message': e.toString(),
       }));
     }
   }();
