@@ -261,6 +261,8 @@
   "telegramApiHash": "api_hash",
   "telegramPhone": "手机号（含区号，如 +34…）",
   "telegramConnect": "连接账户",
+  "telegramConnecting": "正在连接 Telegram…",
+  "telegramMissingClientFields": "缺少 api_id、api_hash 或电话号码。请在 my.telegram.org 创建 api_id 和 api_hash，并填写三个字段。",
   "telegramCode": "Telegram 验证码",
   "telegramSendCode": "发送验证码",
   "telegramPassword2fa": "两步验证密码",
