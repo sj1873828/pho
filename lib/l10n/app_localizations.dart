@@ -1109,6 +1109,8 @@ abstract class AppLocalizations {
   String get telegramApiHash;
   String get telegramPhone;
   String get telegramConnect;
+  String get telegramConnecting;
+  String get telegramMissingClientFields;
   String get telegramCode;
   String get telegramSendCode;
   String get telegramPassword2fa;
