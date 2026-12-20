@@ -284,5 +284,121 @@
   "importFullBackupDesc": "Restaura un archivo .wdfotos con todo, incluida la sesión de Telegram",
   "backupPassword": "Contraseña de la copia",
   "backupWarning": "Este archivo equivale a acceso total a tu cuenta de Telegram y a tus nubes. Guárdalo como una contraseña y no lo compartas.",
-  "backupFailed": "La copia ha fallado (¿contraseña incorrecta?)"
+  "backupFailed": "La copia ha fallado (¿contraseña incorrecta?)",
+  "telegramRecentChats50": "50 últimos canales, grupos y usuarios utilizados",
+  "telegramShowAllChats": "Ver todos",
+  "telegramShowAllChatsDesc": "Lista completa de canales, grupos y chats (más lenta)",
+  "telegramPushWebDavIndex": "Subir índice a WebDAV",
+  "telegramWebDavNotConfigured": "No hay WebDAV configurado para el índice de Telegram: rellena la URL WebDAV",
+  "telegramWebDavPushOk": "Índice subido a WebDAV",
+  "telegramWebDavPushFailed": "No se pudo subir el índice a WebDAV",
+  "telegramDownloading": "Descargando de Telegram",
+  "telegramDownloadUnavailable": "No se pudo descargar el original de Telegram",
+  "telegramDecryptFailed": "No se pudo descifrar: la contraseña de cifrado no coincide o el archivo está dañado",
+  "swipeDelete": "Swipe para borrar",
+  "swipeKeep": "Guardar",
+  "swipeUndo": "Deshacer",
+  "swipeHint": "Desliza a la izquierda para borrar, a la derecha para guardar",
+  "swipeEmpty": "No hay nada que revisar aquí",
+  "swipeProgress": "{current} de {total}",
+  "@swipeProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeToDelete": "{count} para borrar",
+  "@swipeToDelete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeKept": "{count} guardadas",
+  "@swipeKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeSpaceToFree": "{size} por liberar",
+  "@swipeSpaceToFree": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeConfirmTitle": "¿Borrar {count} elementos?",
+  "@swipeConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeConfirmBody": "Se liberarán aproximadamente {size}. Esta acción no se puede deshacer.",
+  "@swipeConfirmBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeDiscardAndExit": "Salir sin borrar",
+  "swipeDeleteNow": "Borrar {count}",
+  "@swipeDeleteNow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeDeleting": "Borrando…",
+  "swipeDoneTitle": "Revisión terminada",
+  "swipeMarkedSummary": "Guardadas: {kept} · Marcadas para borrar: {marked} · Espacio a liberar: {size}",
+  "@swipeMarkedSummary": {
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "marked": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeSummary": "Guardadas: {kept} · Borradas: {deleted} · Espacio liberado: {size}",
+  "@swipeSummary": {
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "deleted": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeDeleteFailed": "No se pudieron borrar {count} elementos",
+  "@swipeDeleteFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swipeVideoPlayFailed": "No se pudo reproducir el vídeo",
+  "swipeClose": "Cerrar",
+  "cloudSourceTelegram": "Telegram"
 }
