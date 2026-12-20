@@ -1132,6 +1132,68 @@ abstract class AppLocalizations {
   String get backupPassword;
   String get backupWarning;
   String get backupFailed;
+
+  String get telegramRecentChats50;
+
+  String get telegramShowAllChats;
+
+  String get telegramShowAllChatsDesc;
+
+  String get telegramPushWebDavIndex;
+
+  String get telegramWebDavNotConfigured;
+
+  String get telegramWebDavPushOk;
+
+  String get telegramWebDavPushFailed;
+
+  String get telegramDownloading;
+
+  String get telegramDownloadUnavailable;
+
+  String get telegramDecryptFailed;
+
+  String get swipeDelete;
+
+  String get swipeKeep;
+
+  String get swipeUndo;
+
+  String get swipeHint;
+
+  String get swipeEmpty;
+
+  String swipeProgress(int current, int total);
+
+  String swipeToDelete(int count);
+
+  String swipeKept(int count);
+
+  String swipeSpaceToFree(String size);
+
+  String swipeConfirmTitle(int count);
+
+  String swipeConfirmBody(String size);
+
+  String get swipeDiscardAndExit;
+
+  String swipeDeleteNow(int count);
+
+  String get swipeDeleting;
+
+  String get swipeDoneTitle;
+
+  String swipeMarkedSummary(int kept, int marked, String size);
+
+  String swipeSummary(int kept, int deleted, String size);
+
+  String swipeDeleteFailed(int count);
+
+  String get swipeVideoPlayFailed;
+
+  String get swipeClose;
+
+  String get cloudSourceTelegram;
   String get sectionsView;
 }
 
