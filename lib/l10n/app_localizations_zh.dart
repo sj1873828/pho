@@ -720,6 +720,8 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get telegramConnect => "连接账户";
+  String get telegramConnecting => "正在连接 Telegram…";
+  String get telegramMissingClientFields => "缺少 api_id、api_hash 或电话号码。请在 my.telegram.org 创建 api_id 和 api_hash，并填写三个字段。";
 
   @override
   String get telegramCode => "Telegram 验证码";
