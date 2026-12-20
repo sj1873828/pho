@@ -1194,6 +1194,8 @@ abstract class AppLocalizations {
   String get swipeClose;
 
   String get cloudSourceTelegram;
+
+  String get telegramNoHistoryHint;
   String get sectionsView;
 }
 
