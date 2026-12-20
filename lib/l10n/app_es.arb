@@ -401,5 +401,8 @@
   "swipeVideoPlayFailed": "No se pudo reproducir el vídeo",
   "swipeClose": "Cerrar",
   "cloudSourceTelegram": "Telegram",
-  "telegramNoHistoryHint": "Aquí aparecerán las fotos y vídeos que subas a Telegram desde la aplicación, con su miniatura."
+  "telegramNoHistoryHint": "Aquí aparecerán las fotos y vídeos que subas a Telegram desde la aplicación, con su miniatura.",
+  "telegramDiagEntries": "Entradas en el índice",
+  "telegramDiagPreviews": "Previews en este dispositivo",
+  "telegramDiagRegenerating": "regenerando previews…"
 }
