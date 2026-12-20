@@ -25,6 +25,8 @@ import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:img_syncer/wdfotos_data.dart';
+import 'package:img_syncer/telegram_route.dart';
+import 'package:img_syncer/telegram_service.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,6 +78,37 @@ class GalleryBodyState extends State<GalleryBody>
   LocateType _locateType = LocateType.month;
 
   double locaterOffset = 0;
+  String? _storageTag; // carpeta elegida en las etiquetas (solo Local)
+
+  /// Carpeta del dispositivo de una foto local (p. ej. DCIM/Camera).
+  String _folderOf(Asset a) {
+    var rel = (a.local?.relativePath ?? '').trim();
+    while (rel.endsWith('/')) {
+      rel = rel.substring(0, rel.length - 1);
+    }
+    if (rel.isNotEmpty) return rel;
+    final path = a.localFile?.path;
+    if (path != null && path.contains('/')) {
+      final parts = path.split('/');
+      if (parts.length >= 2) return parts[parts.length - 2];
+    }
+    return settingModel.localFolder;
+  }
+
+  bool _isVisible(Asset a) {
+    if (settingModel.onlyEncrypted) {
+      if (!a.isEncrypted) return false;
+    } else if (a.isEncrypted && !settingModel.showEncryptedAlways) {
+      return false;
+    }
+    if (widget.useLocal &&
+        settingModel.showStorageTags &&
+        _storageTag != null &&
+        _folderOf(a) != _storageTag) {
+      return false;
+    }
+    return true;
+  }
 
   @override
   void initState() {
@@ -138,6 +171,10 @@ class GalleryBodyState extends State<GalleryBody>
 
   void _onSettingChanged() {
     final target = settingModel.isTvMode && _columns < 6 ? 6 : _columns;
+    if (!settingModel.showStorageTags && _storageTag != null) {
+      _storageTag = null;
+    }
+    if (mounted) setState(() {});
     if (target != columCount) {
       _scrollController.animateTo(
         0,
@@ -188,6 +225,9 @@ class GalleryBodyState extends State<GalleryBody>
     _isRefreshing = true;
     if (widget.useLocal) {
       assetModel.refreshLocal(false);
+    } else if (WdFotosSettings.viewStorage?.isTelegram ?? false) {
+      await TelegramService.refreshDb();
+      if (mounted) setState(() {});
     } else {
       await WdFotosSettings.applyView();
       assetModel.refreshRemote(false);
@@ -390,12 +430,50 @@ class GalleryBodyState extends State<GalleryBody>
     eventBus.fire(LocalRefreshEvent(refreshUnSync: false));
   }
 
+  List<Asset> _selectedAssets() {
+    final all =
+        widget.useLocal ? assetModel.localAssets : assetModel.remoteAssets;
+    final assets = <Asset>[];
+    _selectedIndices.forEach((key, isSelected) {
+      if (isSelected && key >= 0 && key < all.length) {
+        assets.add(all[key]);
+      }
+    });
+    return assets;
+  }
+
+  /// «Subir a Telegram» de la selección (explícita: sube aunque ya
+  /// conste en el histórico).
+  Future<void> _uploadSelectedToTelegram() async {
+    if (!widget.useLocal || !stateModel.isSelectionMode) return;
+    final assets = _selectedAssets();
+    clearSelection();
+    await keepScreenOn(true);
+    try {
+      final result = await TelegramService.uploadAssets(assets);
+      SnackBarManager.showSnackBar(
+          '${l10n.telegramDone}: ${result.uploaded} / ${result.skipped} / ${result.failed}');
+    } catch (e) {
+      SnackBarManager.showSnackBar(telegramErrorText(e));
+    } finally {
+      await keepScreenOn(false);
+    }
+  }
+
   void uploadSelected() async {
     if (!widget.useLocal || !stateModel.isSelectionMode) {
       return;
     }
+    if (WdFotosSettings.defaultStorage?.isTelegram ?? false) {
+      // La predeterminada es Telegram: «Subir» va a Telegram, no a Go.
+      await _uploadSelectedToTelegram();
+      return;
+    }
     if (!settingModel.isRemoteStorageSetted) {
       SnackBarManager.showSnackBar(l10n.storageNotSetted);
+      if (_bottomSheetController == null && mounted) {
+        _showBottomSheet(context);
+      }
       return;
     }
     await keepScreenOn(true);
@@ -423,6 +501,56 @@ class GalleryBodyState extends State<GalleryBody>
     clearSelection();
   }
 
+  /// Cifrar lo seleccionado (una o varias): activa el cifrado AES-256-GCM
+  /// y sube desde Local. En Nube ya están subidas, así que solo avisa.
+  Future<void> _encryptSelected() async {
+    if (!stateModel.isSelectionMode) return;
+    if (!widget.useLocal) {
+      SnackBarManager.showSnackBar(l10n.encryptCloudHint);
+      clearSelection();
+      return;
+    }
+    if (!settingModel.isRemoteStorageSetted) {
+      SnackBarManager.showSnackBar(l10n.storageNotSetted);
+      return;
+    }
+    var password = settingModel.encryptionPassword;
+    if (password.isEmpty) {
+      final controller = TextEditingController();
+      final pw = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.encryptionPassword),
+          content: TextField(
+            controller: controller,
+            obscureText: true,
+            autofocus: true,
+            decoration: InputDecoration(labelText: l10n.encryptionPassword),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(l10n.save),
+            ),
+          ],
+        ),
+      );
+      if (pw == null || pw.isEmpty) {
+        if (_bottomSheetController == null && mounted) {
+          _showBottomSheet(context);
+        }
+        return;
+      }
+      password = pw;
+    }
+    await WdFotosSettings.setEncryption(true, password);
+    uploadSelected();
+  }
+
   void _showBottomSheet(BuildContext context) {
     _bottomSheetController = Scaffold.of(context).showBottomSheet(
       (BuildContext context) {
@@ -447,24 +575,53 @@ class GalleryBodyState extends State<GalleryBody>
                         child: Row(
                           children: [
                             if (!isDesktop())
-                              _bottomSheetIconButtun(Icons.share_outlined,
-                                  l10n.share, _shareAsset),
-                            _bottomSheetIconButtun(Icons.delete_outline,
-                                l10n.delete, () => _showDeleteDialog(context)),
+                              Expanded(
+                                child: _bottomSheetIconButtun(
+                                    Icons.share_outlined,
+                                    l10n.share,
+                                    _shareAsset),
+                              ),
+                            Expanded(
+                              child: _bottomSheetIconButtun(
+                                  Icons.lock_outline,
+                                  l10n.encryptPhoto,
+                                  _encryptSelected,
+                                  isEnable: !model.isDownloading() &&
+                                      !model.isUploading()),
+                            ),
+                            Expanded(
+                              child: _bottomSheetIconButtun(
+                                  Icons.delete_outline,
+                                  l10n.delete,
+                                  () => _showDeleteDialog(context)),
+                            ),
                             if (widget.useLocal)
-                              _bottomSheetIconButtun(
-                                  Icons.cloud_upload_outlined,
-                                  l10n.upload,
-                                  uploadSelected,
-                                  isEnable: !model.isDownloading() &&
-                                      !model.isUploading()),
+                              Expanded(
+                                child: _bottomSheetIconButtun(
+                                    Icons.cloud_upload_outlined,
+                                    l10n.upload,
+                                    uploadSelected,
+                                    isEnable: !model.isDownloading() &&
+                                        !model.isUploading()),
+                              ),
+                            if (widget.useLocal)
+                              Expanded(
+                                child: _bottomSheetIconButtun(
+                                    Icons.send_outlined,
+                                    l10n.uploadToTelegram,
+                                    _uploadSelectedToTelegram,
+                                    isEnable: !model.isDownloading() &&
+                                        !model.isUploading()),
+                              ),
                             if (!widget.useLocal)
-                              _bottomSheetIconButtun(
-                                  Icons.cloud_download_outlined,
-                                  l10n.download,
-                                  downloadSelected,
-                                  isEnable: !model.isDownloading() &&
-                                      !model.isUploading()),
+                              Expanded(
+                                child: _bottomSheetIconButtun(
+                                    Icons.cloud_download_outlined,
+                                    l10n.download,
+                                    downloadSelected,
+                                    isEnable: !model.isDownloading() &&
+                                        !model.isUploading()),
+                              ),
                           ],
                         ),
                       )),
@@ -474,6 +631,77 @@ class GalleryBodyState extends State<GalleryBody>
       },
     );
     _bottomSheetController!.closed.then((value) => clearSelection());
+  }
+
+  /// Etiquetas de almacenamiento (Local) y aviso del filtro de cifrados,
+  /// justo bajo la cabecera. Tocar una etiqueta filtra; tocarla otra vez
+  /// quita el filtro.
+  Widget _filterBar() {
+    final showTags = widget.useLocal && settingModel.showStorageTags;
+    if (!showTags && !settingModel.onlyEncrypted) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    return SliverToBoxAdapter(
+      child: Consumer<AssetModel>(
+        builder: (context, model, _) {
+          final counts = <String, int>{};
+          if (showTags) {
+            for (final a in model.localAssets) {
+              if (settingModel.onlyEncrypted
+                  ? !a.isEncrypted
+                  : a.isEncrypted && !settingModel.showEncryptedAlways) {
+                continue;
+              }
+              final folder = _folderOf(a);
+              counts[folder] = (counts[folder] ?? 0) + 1;
+            }
+          }
+          final folders = counts.keys.toList()
+            ..sort((a, b) {
+              final byCount = counts[b]!.compareTo(counts[a]!);
+              return byCount != 0 ? byCount : a.compareTo(b);
+            });
+          return SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              children: [
+                if (settingModel.onlyEncrypted)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InputChip(
+                      avatar: const Icon(Icons.lock_outline, size: 18),
+                      label: Text(l10n.onlyEncrypted),
+                      onDeleted: () async {
+                        clearSelection();
+                        await WdFotosSettings.setOnlyEncrypted(false);
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                for (final folder in folders)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(
+                          '${folder.split('/').last} (${counts[folder]})'),
+                      selected: _storageTag == folder,
+                      onSelected: (_) {
+                        clearSelection();
+                        setState(() {
+                          _storageTag =
+                              _storageTag == folder ? null : folder;
+                        });
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Widget appBar() {
@@ -555,6 +783,31 @@ class GalleryBodyState extends State<GalleryBody>
                           );
                         },
                       ),
+                if (widget.useLocal)
+                  MenuItemButton(
+                    leadingIcon: Icon(settingModel.showStorageTags
+                        ? Icons.check
+                        : Icons.label_outline),
+                    onPressed: () async {
+                      final next = !settingModel.showStorageTags;
+                      if (!next) _storageTag = null;
+                      await WdFotosSettings.setShowStorageTags(next);
+                      if (mounted) setState(() {});
+                    },
+                    child: Text(l10n.showStorageTags),
+                  ),
+                MenuItemButton(
+                  leadingIcon: Icon(settingModel.onlyEncrypted
+                      ? Icons.check
+                      : Icons.lock_outline),
+                  onPressed: () async {
+                    clearSelection();
+                    await WdFotosSettings.setOnlyEncrypted(
+                        !settingModel.onlyEncrypted);
+                    if (mounted) setState(() {});
+                  },
+                  child: Text(l10n.onlyEncrypted),
+                ),
                 MenuItemButton(
                   onPressed: _columns > 2
                       ? () async {
@@ -659,7 +912,11 @@ class GalleryBodyState extends State<GalleryBody>
                 icon,
                 size: 24,
               ),
-              Text(text, style: Theme.of(context).textTheme.labelMedium),
+              Text(text,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium),
             ],
           ),
         ),
@@ -675,9 +932,9 @@ class GalleryBodyState extends State<GalleryBody>
           title: Container(
             padding: const EdgeInsets.only(left: AppSpacing.md),
             child: Text(
-              DateFormat('yyyy MMMM d${l10n.chineseday}',
-                      Localizations.localeOf(context).languageCode)
-                  .format(key),
+              wdFullDate(
+                  key, Localizations.localeOf(context).languageCode,
+                  year: true),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
@@ -724,9 +981,8 @@ class GalleryBodyState extends State<GalleryBody>
             title: Container(
               padding: const EdgeInsets.only(left: AppSpacing.md),
               child: Text(
-                DateFormat('yyyy MMMM',
-                        Localizations.localeOf(context).languageCode)
-                    .format(lastDateTime!),
+                wdMonthYear(lastDateTime!,
+                    Localizations.localeOf(context).languageCode),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -1026,14 +1282,9 @@ class GalleryBodyState extends State<GalleryBody>
               title: Text(l10n.encryptPhoto),
               onTap: () async {
                 Navigator.pop(ctx);
-                if (!settingModel.enableEncrypt) {
-                  await WdFotosSettings.setEncryption(
-                      true, settingModel.encryptionPassword);
-                }
-                if (widget.useLocal) {
-                  toggleSelection(i);
-                  uploadSelected();
-                }
+                _selectedIndices[i] = true;
+                stateModel.setSelectionMode(true);
+                await _encryptSelected();
               },
             ),
             ListTile(
@@ -1148,6 +1399,7 @@ class GalleryBodyState extends State<GalleryBody>
     final byMonth = <String, Map<int, List<int>>>{};
     final monthDates = <String, DateTime>{};
     for (int i = 0; i < all.length; i++) {
+      if (!_isVisible(all[i])) continue;
       final d = all[i].dateCreated();
       final mk = '${d.year}-${d.month}';
       monthDates[mk] = DateTime(d.year, d.month);
@@ -1159,11 +1411,22 @@ class GalleryBodyState extends State<GalleryBody>
     final cell = (width - 32 - 6 * 4) / 7;
     return SliverList.list(
       children: [
+        if (months.isEmpty)
+          SizedBox(
+            height: 300,
+            child: Center(
+              child: Text(settingModel.onlyEncrypted
+                  ? l10n.noEncryptedPhotos
+                  : (widget.useLocal
+                      ? l10n.noLocalPhotos
+                      : l10n.noCloudPhotos)),
+            ),
+          ),
         for (final entry in months) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
             child: Text(
-              DateFormat('MMMM yyyy', localeCode).format(entry.value),
+              wdMonthYear(entry.value, localeCode),
               style: Theme.of(context)
                   .textTheme
                   .titleLarge
@@ -1210,10 +1473,10 @@ class GalleryBodyState extends State<GalleryBody>
                 context,
                 MaterialPageRoute(
                   builder: (_) => _DayPhotosRoute(
-                    title: DateFormat(
-                            'EEEE, d MMMM yyyy',
-                            Localizations.localeOf(context).languageCode)
-                        .format(DateTime(month.year, month.month, day)),
+                    title: wdFullDate(
+                        DateTime(month.year, month.month, day),
+                        Localizations.localeOf(context).languageCode,
+                        year: true),
                     indices: indices,
                     useLocal: widget.useLocal,
                   ),
@@ -1297,27 +1560,27 @@ class GalleryBodyState extends State<GalleryBody>
 
     var currentChildren = <Widget>[];
     var currentHeights = <double>[];
+    var currentIndices = <int>[];
     DateTime? currentDateTime;
     DateTime? preDateTime;
     double currentScrollOffset = 0;
-    for (int i = 0; i < all.length; i++) {
+    // Índices originales visibles: selección y visor siguen apuntando a
+    // la lista completa aunque haya filtro de cifrados o de carpeta.
+    final visible = <int>[
+      for (int i = 0; i < all.length; i++)
+        if (_isVisible(all[i])) i,
+    ];
+    for (int vi = 0; vi < visible.length; vi++) {
+      final i = visible[vi];
       final date = all[i].dateCreated();
       if (currentDateTime == null ||
           date.year != currentDateTime.year ||
           date.month != currentDateTime.month ||
           date.day != currentDateTime.day) {
         if (currentDateTime != null) {
-          final currentChildrenLength = currentChildren.length;
-          bool selectedAll = true;
-          for (int j = i - 1; i - j <= currentChildrenLength; j--) {
-            if (!_selectedIndices.containsKey(j) || !_selectedIndices[j]!) {
-              selectedAll = false;
-              break;
-            }
-          }
-          DateFormat format = localeCode == 'zh'
-              ? DateFormat('M月d日 EEE', 'zh')
-              : DateFormat('EEE, d MMM', localeCode);
+          final groupIndices = List<int>.of(currentIndices);
+          final selectedAll = groupIndices.isNotEmpty &&
+              groupIndices.every((j) => _selectedIndices[j] ?? false);
           children.add(GestureDetector(
             child: Container(
               height: 55,
@@ -1326,7 +1589,7 @@ class GalleryBodyState extends State<GalleryBody>
               child: Row(
                 children: [
                   Text(
-                    format.format(currentDateTime),
+                    wdFullDate(currentDateTime, localeCode),
                     style: textTheme.titleMedium?.copyWith(
                       color: textColor,
                     ),
@@ -1346,16 +1609,10 @@ class GalleryBodyState extends State<GalleryBody>
                               if (isSelect == null) {
                                 return;
                               }
-                              if (isSelect) {
-                                for (int j = i - 1;
-                                    i - j <= currentChildrenLength;
-                                    j--) {
+                              for (final j in groupIndices) {
+                                if (isSelect) {
                                   _selectedIndices[j] = true;
-                                }
-                              } else {
-                                for (int j = i - 1;
-                                    i - j <= currentChildrenLength;
-                                    j--) {
+                                } else {
                                   _selectedIndices.remove(j);
                                 }
                               }
@@ -1380,6 +1637,7 @@ class GalleryBodyState extends State<GalleryBody>
         _dateLocateMap[date] = LocateInfo(location: currentScrollOffset);
         currentChildren = <Widget>[];
         currentHeights = <double>[];
+        currentIndices = <int>[];
         preDateTime = date;
         if (currentDateTime == null || date.month != currentDateTime.month) {
           children.add(
@@ -1391,9 +1649,7 @@ class GalleryBodyState extends State<GalleryBody>
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: localeCode == 'zh'
-                          ? '${DateFormat('M', 'zh').format(date)}  '
-                          : '${DateFormat('MMMM', localeCode).format(date)} ',
+                      text: '${wdMonthName(date, localeCode)} ',
                       style: textTheme.headlineLarge?.copyWith(
                         color: colorScheme.onSurface,
                       ),
@@ -1588,6 +1844,12 @@ class GalleryBodyState extends State<GalleryBody>
                   left: 2,
                   child: Icon(Icons.push_pin, color: Colors.white, size: 16),
                 ),
+              if (all[i].isEncrypted)
+                const Positioned(
+                  bottom: 2,
+                  left: 2,
+                  child: Icon(Icons.lock, color: Colors.white, size: 16),
+                ),
               if (all[i].isLivePhoto())
                 Positioned(
                   top: 2,
@@ -1665,6 +1927,7 @@ class GalleryBodyState extends State<GalleryBody>
           ));
       currentChildren.add(child);
       currentHeights.add(tileHeight);
+      currentIndices.add(i);
       if (mosaic) {
         currentScrollOffset += (tileHeight + 6) / columCount;
       } else if (currentChildren.length % columCount == 1) {
@@ -1672,18 +1935,10 @@ class GalleryBodyState extends State<GalleryBody>
       }
       currentDateTime = all[i].dateCreated();
 
-      if (i == all.length - 1) {
-        final currentChildrenLength = currentChildren.length;
-        bool selectedAll = true;
-        for (int j = i; i - j < currentChildrenLength; j--) {
-          if (!_selectedIndices.containsKey(j) || !_selectedIndices[j]!) {
-            selectedAll = false;
-            break;
-          }
-        }
-        DateFormat format = localeCode == 'zh'
-            ? DateFormat('M月d日 EEE', 'zh')
-            : DateFormat('EEE, d MMM', localeCode);
+      if (vi == visible.length - 1) {
+        final groupIndices = List<int>.of(currentIndices);
+        final selectedAll = groupIndices.isNotEmpty &&
+            groupIndices.every((j) => _selectedIndices[j] ?? false);
         children.add(GestureDetector(
           child: Container(
             height: 55,
@@ -1692,7 +1947,7 @@ class GalleryBodyState extends State<GalleryBody>
             child: Row(
               children: [
                 Text(
-                  format.format(currentDateTime),
+                  wdFullDate(currentDateTime, localeCode),
                   style: textTheme.titleMedium?.copyWith(
                     color: textColor,
                   ),
@@ -1712,16 +1967,10 @@ class GalleryBodyState extends State<GalleryBody>
                             if (isSelect == null) {
                               return;
                             }
-                            if (isSelect) {
-                              for (int j = i;
-                                  i - j < currentChildrenLength;
-                                  j--) {
+                            for (final j in groupIndices) {
+                              if (isSelect) {
                                 _selectedIndices[j] = true;
-                              }
-                            } else {
-                              for (int j = i;
-                                  i - j < currentChildrenLength;
-                                  j--) {
+                              } else {
                                 _selectedIndices.remove(j);
                               }
                             }
@@ -1828,6 +2077,34 @@ class GalleryBodyState extends State<GalleryBody>
               ),
             ),
           ),
+        if (visible.isEmpty && all.isNotEmpty)
+          SizedBox(
+            height: 300,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    settingModel.onlyEncrypted
+                        ? Icons.lock_outline
+                        : Icons.filter_alt_off_outlined,
+                    size: 64,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    settingModel.onlyEncrypted
+                        ? l10n.noEncryptedPhotos
+                        : (widget.useLocal
+                            ? l10n.noLocalPhotos
+                            : l10n.noCloudPhotos),
+                    style: textTheme.bodyMedium
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ...children
       ],
     );
@@ -1855,7 +2132,17 @@ class GalleryBodyState extends State<GalleryBody>
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   if (widget.showAppBar) appBar(),
-                  Consumer<AssetModel>(builder: contentBuilder),
+                  _filterBar(),
+                  if (!widget.useLocal &&
+                      (WdFotosSettings.viewStorage?.isTelegram ?? false))
+                    // Nube = Telegram: histórico del JSON (local +
+                    // fusionado desde el WebDAV del usuario).
+                    const SliverFillRemaining(
+                      hasScrollBody: true,
+                      child: TelegramHistoryView(),
+                    )
+                  else
+                    Consumer<AssetModel>(builder: contentBuilder),
                 ]),
             if (!isDesktop())
               Positioned(top: locaterOffset, right: 0, child: locater()),
