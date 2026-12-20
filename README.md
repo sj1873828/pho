@@ -2,6 +2,8 @@
 >
 > — Ángel
 >
+> **wdFotos 1.0.3:** corrección de «Conectar cuenta» de Telegram (el bucle de recepción bloqueaba el envío de parámetros/teléfono) con mensajes visibles si faltan api_id/api_hash, y calendario mensual de verdad en Inicio.
+>
 > **wdFotos 1.0.2:** Telegram también como cliente de cuenta (TDLib, teléfono + código, hasta 2 GB por archivo; api_id/api_hash se crean en my.telegram.org y se guardan solo en el dispositivo), nombre de la nube en la información de cada foto y modos de Inicio secciones/cuadrícula/mosaico/calendario.
 
 <br/><br/><p align="center">
