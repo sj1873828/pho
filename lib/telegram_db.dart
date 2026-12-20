@@ -239,7 +239,7 @@ class TelegramDb {
       final i = entries.indexWhere((x) => x.key == e.key);
       if (i < 0) {
         entries.add(e);
-      } else if (e.uploadedAt.compareTo(entries[i].uploadedAt) > 0) {
+      } else if (e.uploadedAt.compareTo(entries[i].uploadedAt) >= 0) {
         // La miniatura local es de este dispositivo: si la copia que
         // llega (WebDAV/otro móvil) no trae thumbFile, se conserva el
         // de aquí para no perder la rejilla.
@@ -265,8 +265,12 @@ class TelegramDb {
     }
   }
 
+  /// Relee siempre el JSON de disco y lo fusiona: la subida puede
+  /// venir de otro isolate/proceso (sincronización en segundo plano)
+  /// y con el flag de «ya cargado» la vista se quedaba con el índice
+  /// viejo, sin las entradas ni miniaturas nuevas (causa de que en
+  /// Nube no se viera lo subido a Telegram en 1.0.5).
   Future<void> loadLocal() async {
-    if (_loaded) return;
     _loaded = true;
     await _readLocal();
   }
@@ -299,6 +303,16 @@ class TelegramDb {
   Future<void> upsert(TelegramEntry entry) async {
     await loadLocal();
     _merge([entry]);
+    await saveLocal();
+    revision.value++;
+  }
+
+  /// Anota la miniatura regenerada de una entrada y persiste.
+  Future<void> setThumbFile(String key, String thumbFile) async {
+    await loadLocal();
+    final i = entries.indexWhere((x) => x.key == key);
+    if (i < 0) return;
+    entries[i] = entries[i].withThumbFile(thumbFile);
     await saveLocal();
     revision.value++;
   }
