@@ -10,6 +10,8 @@ import 'package:img_syncer/storage/storage.dart';
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/sync/background_runner.dart';
 import 'package:img_syncer/sync/bg_task_scheduler.dart';
+import 'package:img_syncer/notifications/local_notifier.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 
 Timer? autoSyncTimer;
 
@@ -48,6 +50,7 @@ Future<void> reloadAutoSyncTimer() async {
       }
     }
     if (stateModel.isUploading() || stateModel.isDownloading()) return;
+    await WdFotosSettings.applyDefault();
     await refreshUnsynchronizedPhotos();
     final Map<String, bool> uploadedIds = {};
     for (final id in stateModel.syncedIDs) {
@@ -61,14 +64,20 @@ Future<void> reloadAutoSyncTimer() async {
     // 内部调用 shouldSyncAsset 统一处理，替代原 sync_timer 内联 if 过滤段。
     // 行为变更：日期上界从原 +1day 宽限对齐为 canonical（无 offset）；
     // 新增按扩展名白名单过滤（原内联段无此检查）。
-    await runSyncOnce(
+    final result = await runSyncOnce(
       storage: storageClient,
       assets: all,
       uploadedIds: uploadedIds,
       parallelCount: 1,
       shouldStop: () => stateModel.needStopSync,
       refreshUnSync: true,
+      callbacks: SyncCallbacks(
+        onProgress: (completed, total, failed) {
+          SyncNotifier.showProgress(completed, total);
+        },
+      ),
     );
+    await SyncNotifier.showComplete(result.succeeded, result.failed);
   });
 }
 

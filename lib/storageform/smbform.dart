@@ -8,7 +8,10 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/design_tokens.dart';
 
 class SMBForm extends StatefulWidget {
-  const SMBForm({Key? key}) : super(key: key);
+  const SMBForm({Key? key, this.initialFields, this.onSavedFields})
+      : super(key: key);
+  final Map<String, String>? initialFields;
+  final void Function(Map<String, String>)? onSavedFields;
   @override
   _SMBFormState createState() => _SMBFormState();
 }
@@ -36,7 +39,17 @@ class _SMBFormState extends State<SMBForm> {
     smbPasswordController = TextEditingController();
     smbShareController = TextEditingController();
     smbRootPathController = TextEditingController();
+    final init = widget.initialFields;
+    if (init != null) {
+      smbAddrController!.text = init['addr'] ?? '';
+      smbUsernameController!.text = init['username'] ?? '';
+      smbPasswordController!.text = init['password'] ?? '';
+      smbShareController!.text = init['share'] ?? '';
+      smbRootPathController!.text = init['root'] ?? '';
+      testSuccess = true;
+    }
     SharedPreferences.getInstance().then((prefs) {
+      if (widget.initialFields != null) return;
       final smbAddr = prefs.getString("addr");
       final smbUsername = prefs.getString("username");
       final smbPassword = prefs.getString("password");
@@ -426,6 +439,17 @@ class _SMBFormState extends State<SMBForm> {
       child: FilledButton(
         onPressed: testSuccess
             ? () {
+                if (widget.onSavedFields != null) {
+                  widget.onSavedFields!({
+                    'addr': smbAddrController!.text,
+                    'username': smbUsernameController!.text,
+                    'password': smbPasswordController!.text,
+                    'share': smbShareController!.text,
+                    'root': smbRootPathController!.text,
+                  });
+                  Navigator.pop(context);
+                  return;
+                }
                 SharedPreferences.getInstance().then((value) {
                   value.setString('addr', smbAddrController!.text);
                   value.setString('username', smbUsernameController!.text);

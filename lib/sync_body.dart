@@ -14,6 +14,8 @@ import 'package:img_syncer/background_sync_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:img_syncer/sync/background_runner.dart';
+import 'package:img_syncer/notifications/local_notifier.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 
 export 'package:img_syncer/sync/background_runner.dart'
     show shouldSyncAsset;
@@ -172,6 +174,8 @@ class SyncBodyState extends State<SyncBody> {
       uploadedIds[id] = true;
     }
     final all = assetModel.localAssets;
+    // Las subidas van siempre a la nube predeterminada.
+    await WdFotosSettings.applyDefault();
     await keepScreenOn(true);
     await runSyncOnce(
       storage: storageClient,
@@ -183,6 +187,7 @@ class SyncBodyState extends State<SyncBody> {
           if (mounted) {
             stateModel.setSyncProgress(total, completed, failed);
           }
+          SyncNotifier.showProgress(completed, total);
         },
         onAssetFailed: (assetId, error) {
           if (mounted) {
@@ -193,6 +198,8 @@ class SyncBodyState extends State<SyncBody> {
       shouldStop: () => stateModel.needStopSync,
     );
     await keepScreenOn(false);
+    await SyncNotifier.showComplete(
+        stateModel.syncCompleted, stateModel.syncFailed);
     if (mounted) {
       setState(() {
         syncing = false;
@@ -309,6 +316,17 @@ class SyncBodyState extends State<SyncBody> {
           ),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.syncSettings,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const SettingsRoute()),
+              );
+            },
+          ),
           Container(
             padding: const EdgeInsets.fromLTRB(0, 0, AppSpacing.xs, AppSpacing.xs),
             alignment: Alignment.bottomRight,
@@ -447,6 +465,7 @@ class SyncBodyState extends State<SyncBody> {
   }
 
   Future<void> refreshUnsynchronized() async {
+    await WdFotosSettings.applyDefault();
     if (!settingModel.isRemoteStorageSetted) {
       stateModel.setSyncedPhotos([]);
       return;

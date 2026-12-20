@@ -8,7 +8,10 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/design_tokens.dart';
 
 class WebDavForm extends StatefulWidget {
-  const WebDavForm({Key? key}) : super(key: key);
+  const WebDavForm({Key? key, this.initialFields, this.onSavedFields})
+      : super(key: key);
+  final Map<String, String>? initialFields;
+  final void Function(Map<String, String>)? onSavedFields;
 
   @override
   WebDavFormState createState() => WebDavFormState();
@@ -33,15 +36,25 @@ class WebDavFormState extends State<WebDavForm> {
     usernameController = TextEditingController();
     passwordController = TextEditingController();
     rootPathController = TextEditingController();
-    SharedPreferences.getInstance().then((prefs) {
-      urlController!.text = prefs.getString('webdav_url') ?? "";
-      usernameController!.text = prefs.getString('webdav_username') ?? "";
-      passwordController!.text = prefs.getString('webdav_password') ?? "";
-      rootPathController!.text = prefs.getString('webdav_root_path') ?? "";
-      setState(() {
-        insecure = prefs.getBool('webdav_insecure') ?? true;
+    final init = widget.initialFields;
+    if (init != null) {
+      urlController!.text = init['url'] ?? '';
+      usernameController!.text = init['username'] ?? '';
+      passwordController!.text = init['password'] ?? '';
+      rootPathController!.text = init['root'] ?? '';
+      insecure = init['insecure'] != 'false';
+      testSuccess = true;
+    } else {
+      SharedPreferences.getInstance().then((prefs) {
+        urlController!.text = prefs.getString('webdav_url') ?? "";
+        usernameController!.text = prefs.getString('webdav_username') ?? "";
+        passwordController!.text = prefs.getString('webdav_password') ?? "";
+        rootPathController!.text = prefs.getString('webdav_root_path') ?? "";
+        setState(() {
+          insecure = prefs.getBool('webdav_insecure') ?? true;
+        });
       });
-    });
+    }
   }
 
   Future<bool> checkWebdav() async {
@@ -162,10 +175,33 @@ class WebDavFormState extends State<WebDavForm> {
       child: FilledButton(
         onPressed: testSuccess
             ? () {
-                final url = urlController!.text;
+                var url = urlController!.text.trim();
                 final username = usernameController!.text;
                 final password = passwordController!.text;
-                final rootPath = rootPathController!.text;
+                var rootPath = rootPathController!.text.trim();
+                // La URL puede incluir la ruta raíz directamente.
+                final uri = Uri.tryParse(url);
+                if (rootPath.isEmpty &&
+                    uri != null &&
+                    uri.path.isNotEmpty &&
+                    uri.path != '/') {
+                  rootPath = uri.path;
+                  url = uri
+                      .replace(path: '')
+                      .toString()
+                      .replaceAll(RegExp(r'/$'), '');
+                }
+                if (widget.onSavedFields != null) {
+                  widget.onSavedFields!({
+                    'url': url,
+                    'username': username,
+                    'password': password,
+                    'root': rootPath,
+                    'insecure': insecure.toString(),
+                  });
+                  Navigator.pop(context);
+                  return;
+                }
                 SharedPreferences.getInstance().then((value) {
                   value.setString('webdav_url', url);
                   value.setString('webdav_username', username);
@@ -193,10 +229,10 @@ class WebDavFormState extends State<WebDavForm> {
         controller: urlController,
         obscureText: false,
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        decoration: const InputDecoration(
-          border: OutlineInputBorder(),
-          labelText: "URL",
-          helperText: "eg: https://your.domain:port",
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          labelText: l10n.urlWithRootPath,
+          helperText: "eg: https://your.domain:port/fotos",
         ),
       ),
     ));
