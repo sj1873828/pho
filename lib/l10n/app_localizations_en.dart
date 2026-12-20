@@ -853,4 +853,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudSourceTelegram => "Telegram";
 
+  @override
+  String get telegramNoHistoryHint => "Only photos and videos you upload to Telegram from the app will appear here, with their thumbnail.";
+
 }
