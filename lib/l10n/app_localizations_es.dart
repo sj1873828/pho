@@ -838,4 +838,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get cloudSourceTelegram => "Telegram";
 
+  @override
+  String get telegramNoHistoryHint => "Aquí aparecerán las fotos y vídeos que subas a Telegram desde la aplicación, con su miniatura.";
+
 }
