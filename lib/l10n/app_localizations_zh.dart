@@ -702,4 +702,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get telegramRefreshHistory => "从 WebDAV 刷新历史记录";
+
+  @override
+  String get telegramClientTitle => "Telegram 账户（客户端，最高 2 GB）";
+
+  @override
+  String get telegramClientDesc => "使用手机号和 Telegram 验证码登录，如官方应用一样。每个文件最高可上传 2 GB，不受机器人 50 MB 限制。在 my.telegram.org 创建 api_id 和 api_hash；仅保存在此设备上";
+
+  @override
+  String get telegramApiId => "api_id";
+
+  @override
+  String get telegramApiHash => "api_hash";
+
+  @override
+  String get telegramPhone => "手机号（含区号，如 +34…）";
+
+  @override
+  String get telegramConnect => "连接账户";
+
+  @override
+  String get telegramCode => "Telegram 验证码";
+
+  @override
+  String get telegramSendCode => "发送验证码";
+
+  @override
+  String get telegramPassword2fa => "两步验证密码";
+
+  @override
+  String get telegramLogout => "退出账户登录";
+
+  @override
+  String get telegramSessionReady => "已登录：将使用你的账户上传（最高 2 GB）";
+
+  @override
+  String get telegramSessionClosed => "未登录账户：将使用机器人上传（50 MB）";
+
+  @override
+  String get telegramWaitCode => "Telegram 已发送验证码：在此输入";
+
+  @override
+  String get telegramWaitPassword => "你的账户需要两步验证密码";
+
+  @override
+  String get sectionsView => "分区";
+
 }
