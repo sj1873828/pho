@@ -7,6 +7,11 @@ import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/notifications/local_notifier.dart';
+import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
+import 'package:img_syncer/wdfotos_icon.dart';
+import 'package:provider/provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// 简化版设置页：选择相册、云存储、后台同步、清除缓存、关于。
@@ -62,6 +67,76 @@ class SettingsRouteState extends State<SettingsRoute> {
               ),
             ),
           const Divider(),
+          Consumer<SettingModel>(
+            builder: (context, model, child) => Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.tv_outlined, size: 28),
+                  title: Text(l10n.viewMode,
+                      style: Theme.of(context).textTheme.titleLarge),
+                  subtitle: Text(model.isTvMode
+                      ? l10n.viewModeTv
+                      : l10n.viewModeMobile),
+                  trailing: SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                          value: 'movil', label: Text(l10n.viewModeMobile)),
+                      ButtonSegment(
+                          value: 'tv', label: Text(l10n.viewModeTv)),
+                    ],
+                    selected: {model.viewMode},
+                    onSelectionChanged: (s) =>
+                        WdFotosSettings.setViewMode(s.first),
+                  ),
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_outlined),
+                  title: Text(l10n.notifications),
+                  subtitle: Text(l10n.notificationsDesc),
+                  value: model.notificationsEnabled,
+                  onChanged: (v) async {
+                    if (v) {
+                      await LocalNotifier.requestNotificationPermission();
+                    }
+                    await WdFotosSettings.setNotifications(v);
+                  },
+                ),
+                _columnsTile(context, l10n.gridColumnsLocal,
+                    model.localColumns,
+                    (v) => WdFotosSettings.setColumns(local: v)),
+                _columnsTile(context, l10n.gridColumnsCloud,
+                    model.cloudColumns,
+                    (v) => WdFotosSettings.setColumns(cloud: v)),
+              ],
+            ),
+          ),
+          const Divider(),
+          tile(
+            Icons.file_download_outlined,
+            l10n.exportConfig,
+            l10n.exportConfigDesc,
+            onTap: () async {
+              final ok = await WdFotosSettings.exportConfig();
+              if (ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.exportConfigDone)));
+              }
+            },
+          ),
+          tile(
+            Icons.file_upload_outlined,
+            l10n.importConfig,
+            null,
+            onTap: () async {
+              final ok = await WdFotosSettings.importConfig();
+              if (ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.importConfigDone)));
+                setState(() {});
+              }
+            },
+          ),
+          const Divider(),
           tile(
             Icons.cleaning_services,
             l10n.clearCache,
@@ -78,6 +153,28 @@ class SettingsRouteState extends State<SettingsRoute> {
                 builder: (context) => const AboutRoute(),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _columnsTile(BuildContext context, String label, int value,
+      void Function(int) onChanged) {
+    return ListTile(
+      leading: const Icon(Icons.grid_view_outlined, size: 28),
+      title: Text(label),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.remove),
+            onPressed: value > 2 ? () => onChanged(value - 1) : null,
+          ),
+          Text('$value'),
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: value < 10 ? () => onChanged(value + 1) : null,
           ),
         ],
       ),
@@ -179,6 +276,10 @@ class AboutRoute extends StatelessWidget {
       ),
       body: ListView(
         children: [
+          Padding(
+            padding: const EdgeInsets.all(24),
+child: const WdFotosIcon(size: 96),
+          ),
           Container(
             padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.paddingSmall,
@@ -187,7 +288,7 @@ class AboutRoute extends StatelessWidget {
               title: Text(l10n.appVersion,
                   style: Theme.of(context).textTheme.titleLarge),
               subtitle: Text(
-                'Pho - $version',
+                'wdFotos - $version',
                 style: TextStyle(color: Theme.of(context).colorScheme.primary),
               ),
             ),

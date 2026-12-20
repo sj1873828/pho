@@ -9,7 +9,10 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/design_tokens.dart';
 
 class NFSForm extends StatefulWidget {
-  const NFSForm({Key? key}) : super(key: key);
+  const NFSForm({Key? key, this.initialFields, this.onSavedFields})
+      : super(key: key);
+  final Map<String, String>? initialFields;
+  final void Function(Map<String, String>)? onSavedFields;
 
   @override
   NFSFormState createState() => NFSFormState();
@@ -29,7 +32,14 @@ class NFSFormState extends State<NFSForm> {
     super.initState();
     urlController = TextEditingController();
     rootPathController = TextEditingController();
+    final init = widget.initialFields;
+    if (init != null) {
+      urlController!.text = init['url'] ?? '';
+      rootPathController!.text = init['root'] ?? '';
+      testSuccess = true;
+    }
     SharedPreferences.getInstance().then((prefs) {
+      if (widget.initialFields != null) return;
       final url = prefs.getString("nfs_url");
       final rootPath = prefs.getString("nfs_root_path");
       if (url != null) {
@@ -156,6 +166,11 @@ class NFSFormState extends State<NFSForm> {
             ? () {
                 final url = urlController!.text;
                 final rootPath = rootPathController!.text;
+                if (widget.onSavedFields != null) {
+                  widget.onSavedFields!({'url': url, 'root': rootPath});
+                  Navigator.pop(context);
+                  return;
+                }
                 SharedPreferences.getInstance().then((prefs) {
                   prefs.setString("nfs_url", url);
                   prefs.setString("nfs_root_path", rootPath);

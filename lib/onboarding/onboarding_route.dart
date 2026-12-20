@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:img_syncer/l10n/app_localizations.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/state_model.dart';
@@ -68,7 +69,7 @@ class _OnboardingRouteState extends State<OnboardingRoute> {
   Widget _buildIntroPages(AppLocalizations l10n, ColorScheme colorScheme) {
     final pages = <Widget>[
       _OnboardingPage(
-        icon: Image.asset('assets/icon/pho_icon.png', width: 120),
+        icon: const WdFotosIcon(size: 120),
         title: l10n.onboardingWelcome,
         description: l10n.onboardingWelcomeDesc,
       ),

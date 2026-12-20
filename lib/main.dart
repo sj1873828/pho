@@ -19,6 +19,7 @@ import 'package:img_syncer/theme.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/onboarding/onboarding_route.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 // iOS 后台同步 headless entrypoint，必须被 main 的 import 图可达，
 // 否则 Debug Dart kernel 不会编译此库，BGProcessingTask 启动 headless
 // engine 时 Dart_LookupLibrary 找不到它。
@@ -30,6 +31,16 @@ void main() async {
   // 清除 adaptive_theme 持久化的旧暗色模式，强制浅色
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove('adaptive_theme');
+  if (prefs.getString('wd_view_mode') == null && Platform.isAndroid) {
+    try {
+      const channel =
+          MethodChannel('com.example.img_syncer/notifications');
+      final isTv = await channel.invokeMethod<bool>('isTv');
+      if (isTv == true) {
+        await prefs.setString('wd_view_mode', 'tv');
+      }
+    } catch (_) {}
+  }
   Global.init().then((e) => runApp(
         MultiProvider(
           providers: [
@@ -83,13 +94,13 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
     if (_needsOnboarding!) {
       return OnboardingRoute(onComplete: _finishOnboarding);
     }
-    return const MyHomePage(title: 'PHO');
+    return const MyHomePage(title: 'wdFotos');
   }
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({Key? key}) : super(key: key);
-  static const String _title = 'PHO';
+  static const String _title = 'wdFotos';
   // This widget is the root of your application.
 
   @override
@@ -138,6 +149,29 @@ class MyApp extends StatelessWidget {
               return MaterialApp(
                 title: _title,
                 debugShowCheckedModeBanner: false,
+                builder: (context, child) {
+                  return Consumer<SettingModel>(
+                    builder: (context, model, _) {
+                      if (model.isTvMode) {
+                        SystemChrome.setPreferredOrientations([
+                          DeviceOrientation.landscapeLeft,
+                          DeviceOrientation.landscapeRight,
+                        ]);
+                      } else {
+                        SystemChrome.setPreferredOrientations(
+                            DeviceOrientation.values);
+                      }
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(
+                          textScaler: TextScaler.linear(
+                              model.isTvMode ? 1.25 : 1.0),
+                        ),
+                        child: child ?? const SizedBox.shrink(),
+                      );
+                    },
+                  );
+                },
                 home: const _AppEntryPoint(),
                 theme: theme,
                 darkTheme: darkTheme,
@@ -276,6 +310,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
               bottomNavigationBar: model.isSelectionMode
                   ? null
                   : NavigationBar(
+                      height: settingModel.isTvMode ? 96 : null,
                       onDestinationSelected: _onItemTapped,
                       selectedIndex: _selectedIndex,
                       destinations: <Widget>[

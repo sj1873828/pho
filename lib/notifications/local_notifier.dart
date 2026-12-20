@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:img_syncer/global.dart';
 
@@ -55,5 +56,55 @@ class LocalNotifier {
       'body': body,
       'isPassive': true,
     });
+  }
+}
+
+/// Notificaciones de progreso de sincronización (Android/iOS).
+/// Solo si Ángel las activa en Ajustes (wd_notifications).
+class SyncNotifier {
+  static const _channel = MethodChannel('com.example.img_syncer/notifications');
+  static DateTime? _lastShown;
+
+  static Future<bool> _enabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('wd_notifications') ?? false;
+  }
+
+  static Future<void> showProgress(int completed, int total) async {
+    if (!await _enabled()) return;
+    final now = DateTime.now();
+    if (_lastShown != null &&
+        now.difference(_lastShown!) < const Duration(milliseconds: 700) &&
+        completed < total) {
+      return;
+    }
+    _lastShown = now;
+    try {
+      await _channel.invokeMethod('showSyncProgress', {
+        'title': 'wdFotos',
+        'body': '${l10n.syncingNotification}: $completed/$total',
+        'progress': completed,
+        'max': total,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> showComplete(int completed, int failed) async {
+    if (!await _enabled()) return;
+    try {
+      await _channel.invokeMethod('sendLocalNotification', {
+        'title': 'wdFotos',
+        'body':
+            '${l10n.syncCompleteNotification}: $completed${failed > 0 ? ' ($failed)' : ''}',
+        'isPassive': false,
+      });
+      await _channel.invokeMethod('cancelSyncProgress');
+    } catch (_) {}
+  }
+
+  static Future<void> cancel() async {
+    try {
+      await _channel.invokeMethod('cancelSyncProgress');
+    } catch (_) {}
   }
 }

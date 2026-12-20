@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:mime/mime.dart';
 import 'package:img_syncer/proto/img_syncer.pbgrpc.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 SettingModel settingModel = SettingModel();
@@ -42,6 +43,12 @@ class SettingModel extends ChangeNotifier {
   String encryptionPassword = "";
 
   int galleryColumCount = 4;
+  int localColumns = 4;
+  int cloudColumns = 4;
+  String viewMode = 'movil'; // movil | tv
+  bool notificationsEnabled = false;
+  bool get isTvMode => viewMode == 'tv';
+  void notifySettingsChanged() => notifyListeners();
 
   bool setGalleryColumCount(int count) {
     if (galleryColumCount == count) return false;
@@ -221,7 +228,10 @@ class AssetModel extends ChangeNotifier {
         .listen((event) => refreshLocal(event.refreshUnSync));
     eventBus
         .on<RemoteRefreshEvent>()
-        .listen((event) => refreshRemote(event.refreshUnSync));
+        .listen((event) async {
+      await WdFotosSettings.applyView();
+      refreshRemote(event.refreshUnSync);
+    });
     eventBus.on<FinishGettingLocal>().listen((event) async {
       if (stateModel.lastRefreshUnsyncTime == null) {
         refreshUnsynchronizedPhotos();
@@ -551,6 +561,8 @@ Future<void> scanFile(String filePath) async {
 }
 
 Future<void> refreshUnsynchronizedPhotos() async {
+  // La comparación de sincronizados es contra la nube predeterminada.
+  await WdFotosSettings.applyDefault();
   if (assetModel.localGetting != null) {
     await assetModel.localGetting!.future;
   }
