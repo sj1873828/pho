@@ -25,6 +25,7 @@ import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:img_syncer/wdfotos_data.dart';
+import 'package:img_syncer/swipe_route.dart';
 import 'package:img_syncer/telegram_route.dart';
 import 'package:img_syncer/telegram_service.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
@@ -79,6 +80,18 @@ class GalleryBodyState extends State<GalleryBody>
 
   double locaterOffset = 0;
   String? _storageTag; // carpeta elegida en las etiquetas (solo Local)
+  // Fuente elegida en Nube: null = automática. Causa de que Ángel no
+  // viera lo subido a Telegram en 1.0.4: el histórico solo se mostraba
+  // si Telegram era la nube de visionado o la predeterminada; si su
+  // nube era otra, no había forma de llegar. Ahora, si Telegram está
+  // configurado, Nube ofrece selector [nube actual | Telegram].
+  bool? _showTelegramCloud;
+  bool get _telegramCloudActive =>
+      !widget.useLocal &&
+      WdFotosSettings.telegramConfigured &&
+      (_showTelegramCloud ??
+          ((WdFotosSettings.viewStorage?.isTelegram ?? false) ||
+              (WdFotosSettings.defaultStorage?.isTelegram ?? false)));
 
   /// Carpeta del dispositivo de una foto local (p. ej. DCIM/Camera).
   String _folderOf(Asset a) {
@@ -225,8 +238,7 @@ class GalleryBodyState extends State<GalleryBody>
     _isRefreshing = true;
     if (widget.useLocal) {
       assetModel.refreshLocal(false);
-    } else if ((WdFotosSettings.viewStorage?.isTelegram ?? false) ||
-        (WdFotosSettings.defaultStorage?.isTelegram ?? false)) {
+    } else if (_telegramCloudActive) {
       // Histórico local siempre, con o sin réplica WebDAV.
       await TelegramService.refreshDb();
       if (mounted) setState(() {});
@@ -640,7 +652,9 @@ class GalleryBodyState extends State<GalleryBody>
   /// quita el filtro.
   Widget _filterBar() {
     final showTags = widget.useLocal && settingModel.showStorageTags;
-    if (!showTags && !settingModel.onlyEncrypted) {
+    final showCloudSource =
+        !widget.useLocal && WdFotosSettings.telegramConfigured;
+    if (!showTags && !showCloudSource && !settingModel.onlyEncrypted) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
     return SliverToBoxAdapter(
@@ -669,6 +683,32 @@ class GalleryBodyState extends State<GalleryBody>
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               children: [
+                if (showCloudSource) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      avatar: const Icon(Icons.cloud_outlined, size: 18),
+                      label: Text(WdFotosSettings.viewStorage?.name ??
+                          l10n.cloud),
+                      selected: !_telegramCloudActive,
+                      onSelected: (_) => setState(
+                          () => _showTelegramCloud = false),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      avatar: const Icon(Icons.send_outlined, size: 18),
+                      label: Text(l10n.cloudSourceTelegram),
+                      selected: _telegramCloudActive,
+                      onSelected: (_) async {
+                        setState(() => _showTelegramCloud = true);
+                        await TelegramService.refreshDb();
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                ],
                 if (settingModel.onlyEncrypted)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -785,6 +825,35 @@ class GalleryBodyState extends State<GalleryBody>
                           );
                         },
                       ),
+                // «Swipe para borrar»: en Local sobre los locales
+                // visibles; en Nube sobre los remotos visibles o,
+                // si la nube que se muestra es Telegram (misma
+                // condición que el cuerpo de la pestaña), sobre el
+                // histórico de Telegram.
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.swap_horiz),
+                  onPressed: () {
+                    final isTelegramCloud = _telegramCloudActive;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => isTelegramCloud
+                            ? const SwipeRoute(source: SwipeSource.telegram)
+                            : SwipeRoute(
+                                source: widget.useLocal
+                                    ? SwipeSource.local
+                                    : SwipeSource.remote,
+                                assets: (widget.useLocal
+                                        ? assetModel.localAssets
+                                        : assetModel.remoteAssets)
+                                    .where(_isVisible)
+                                    .toList(),
+                              ),
+                      ),
+                    );
+                  },
+                  child: Text(l10n.swipeDelete),
+                ),
                 if (widget.useLocal)
                   MenuItemButton(
                     leadingIcon: Icon(settingModel.showStorageTags
@@ -2139,10 +2208,7 @@ class GalleryBodyState extends State<GalleryBody>
                 slivers: [
                   if (widget.showAppBar) appBar(),
                   _filterBar(),
-                  if (!widget.useLocal &&
-                      ((WdFotosSettings.viewStorage?.isTelegram ?? false) ||
-                          (WdFotosSettings.defaultStorage?.isTelegram ??
-                              false)))
+                  if (_telegramCloudActive)
                     // Nube = Telegram (de visionado o predeterminada):
                     // histórico del JSON local, fusionado con la
                     // réplica WebDAV solo si está configurada. Sin
