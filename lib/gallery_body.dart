@@ -1362,6 +1362,43 @@ class GalleryBodyState extends State<GalleryBody>
                     style: textTheme.bodyMedium
                         ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
+                  if (widget.useLocal) ...[
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        l10n.gotoSystemSetting,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        FilledButton(
+                          onPressed: () async {
+                            final ok = await requestPermission();
+                            if (ok) {
+                              await assetModel.refreshLocal(true);
+                            }
+                          },
+                          child: Text(l10n.onboardingGrantPermission),
+                        ),
+                        FilledButton.tonal(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) =>
+                                    const ChooseAlbumRoute()),
+                          ),
+                          child: Text(l10n.chooseAlbum),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   if (!widget.useLocal && !settingModel.isRemoteStorageSetted)
                     FilledButton(

@@ -71,152 +71,88 @@ class SyncBodyState extends State<SyncBody> {
     _scrollSubject.close();
   }
 
-  Widget settingRows() {
-    final ButtonStyle style = FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.buttonFull),
-    ));
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Column(
-          children: [
-            Row(
-              children: [
-                Container(
-                  height: 60,
-                  width: constraints.maxWidth * 0.5,
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.paddingStandard,
-                      AppSpacing.sm,
-                      AppSpacing.paddingSmall,
-                      AppSpacing.sm),
-                  child: FilledButton.tonal(
-                    style: style,
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (context) => const ChooseAlbumRoute()),
-                      );
-                    },
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.folder_outlined,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(l10n.localFolder),
-                      ],
-                    ),
-                  ),
-                ),
-                Container(
-                  height: 60,
-                  width: constraints.maxWidth * 0.5,
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.paddingSmall,
-                      AppSpacing.sm,
-                      AppSpacing.paddingStandard,
-                      AppSpacing.sm),
-                  child: FilledButton.tonal(
-                    style: style,
-                    onPressed: () {
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const SettingStorageRoute(),
-                          ));
-                    },
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.cloud_outlined,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(l10n.cloudStorage),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+  Widget _settingButton(
+      IconData icon, String label, VoidCallback onPressed, bool left) {
+    return Expanded(
+      child: Container(
+        height: 72,
+        padding: EdgeInsets.fromLTRB(
+            left ? AppSpacing.paddingStandard : AppSpacing.paddingSmall,
+            AppSpacing.sm,
+            left ? AppSpacing.paddingSmall : AppSpacing.paddingStandard,
+            AppSpacing.sm),
+        child: FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.buttonFull),
             ),
-            (Platform.isIOS ||
-                    Platform.isAndroid ||
-                    isDebug
-                ? Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (Platform.isAndroid || Platform.isIOS)
-                            Container(
-                              height: 60,
-                              width: constraints.maxWidth * 0.5,
-                              padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.paddingStandard,
-                                  AppSpacing.sm,
-                                  AppSpacing.paddingSmall,
-                                  AppSpacing.sm),
-                              child: FilledButton.tonal(
-                                style: style,
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (context) =>
-                                            const BackgroundSyncSettingRoute()),
-                                  );
-                                },
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(
-                                      Icons.cloud_sync_outlined,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(l10n.backgroundSync),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          Container(
-                            height: 60,
-                            width: constraints.maxWidth * 0.5,
-                            padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.paddingSmall,
-                                AppSpacing.sm,
-                                AppSpacing.paddingStandard,
-                                AppSpacing.sm),
-                            child: FilledButton.tonal(
-                              style: FilledButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                    AppRadius.buttonFull),
-                              )),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          const SettingsRoute()),
-                                );
-                              },
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.settings_outlined),
-                                  const SizedBox(width: 10),
-                                  Text(l10n.settings),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    : const SizedBox(height: 0, width: 0)),
+          ),
+          onPressed: onPressed,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 22),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  softWrap: true,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget settingRows() {
+    return Column(
+      children: [
+        Row(
+          children: [
+            _settingButton(Icons.folder_outlined, l10n.localFolder, () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const ChooseAlbumRoute()),
+              );
+            }, true),
+            _settingButton(Icons.cloud_outlined, l10n.cloudStorage, () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const SettingStorageRoute(),
+                  ));
+            }, false),
           ],
-        );
-      },
+        ),
+        if (Platform.isIOS || Platform.isAndroid || isDebug)
+          Row(
+            children: [
+              if (Platform.isAndroid || Platform.isIOS)
+                _settingButton(
+                    Icons.cloud_sync_outlined, l10n.backgroundSync, () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) =>
+                            const BackgroundSyncSettingRoute()),
+                  );
+                }, true),
+              _settingButton(Icons.settings_outlined, l10n.settings, () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const SettingsRoute()),
+                );
+              }, false),
+            ],
+          ),
+      ],
     );
   }
 
@@ -359,9 +295,15 @@ class SyncBodyState extends State<SyncBody> {
       appBar: AppBar(
         title: Align(
           alignment: Alignment.centerLeft,
-          child: Text(
-            l10n.cloudSync,
-            style: Theme.of(context).textTheme.headlineMedium,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              l10n.cloudSync,
+              maxLines: 1,
+              softWrap: false,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
           ),
         ),
         actions: [

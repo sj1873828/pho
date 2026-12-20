@@ -296,7 +296,7 @@ Future<bool> requestPermission({alert = true}) async {
   requesttingPermission = Completer<bool>();
   //权限申请
   final PermissionState ps = await PhotoManager.requestPermissionExtend();
-  if (ps == PermissionState.authorized) {
+  if (ps == PermissionState.authorized || ps == PermissionState.limited) {
     result = true;
   } else {
     if (alert) {

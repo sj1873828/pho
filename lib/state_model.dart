@@ -355,15 +355,26 @@ class AssetModel extends ChangeNotifier {
       hasAll: true,
     );
 
-    // choose the folder has most photos
-    if (settingModel.localFolder == "") {
+    // choose the folder has most photos; also fall back to it when the
+    // saved folder no longer exists or is empty (e.g. renamed album or
+    // partial photo access), otherwise no photos would ever be found.
+    {
       int max = 0;
+      String? largest;
+      int chosenCount = 0;
       for (var path in paths) {
         final count = await path.assetCountAsync;
+        if (path.name == settingModel.localFolder) {
+          chosenCount = count;
+        }
         if (count > max) {
           max = count;
-          settingModel.localFolder = path.name;
+          largest = path.name;
         }
+      }
+      if (largest != null &&
+          (settingModel.localFolder == "" || chosenCount == 0)) {
+        settingModel.localFolder = largest;
       }
     }
 

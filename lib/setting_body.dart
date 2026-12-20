@@ -9,6 +9,7 @@ class SettingBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ButtonStyle style = FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(10),
     ));
@@ -19,7 +20,7 @@ class SettingBody extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  height: 60,
+                  height: 72,
                   width: constraints.maxWidth * 0.5,
                   padding: const EdgeInsets.fromLTRB(10, 5, 5, 5),
                   child: FilledButton.tonal(
@@ -37,14 +38,14 @@ class SettingBody extends StatelessWidget {
                           Icons.folder_outlined,
                           // color: Theme.of(context).colorScheme.secondary,
                         ),
-                        const SizedBox(width: 10),
-                        Text(AppLocalizations.of(context)!.localFolder),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(AppLocalizations.of(context)!.localFolder, maxLines: 2, softWrap: true, textAlign: TextAlign.center)),
                       ],
                     ),
                   ),
                 ),
                 Container(
-                  height: 60,
+                  height: 72,
                   width: constraints.maxWidth * 0.5,
                   padding: const EdgeInsets.fromLTRB(5, 5, 10, 5),
                   child: FilledButton.tonal(
@@ -62,8 +63,8 @@ class SettingBody extends StatelessWidget {
                           Icons.cloud_outlined,
                           // color: Theme.of(context).colorScheme.secondary,
                         ),
-                        const SizedBox(width: 10),
-                        Text(AppLocalizations.of(context)!.cloudStorage),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(AppLocalizations.of(context)!.cloudStorage, maxLines: 2, softWrap: true, textAlign: TextAlign.center)),
                       ],
                     ),
                   ),
