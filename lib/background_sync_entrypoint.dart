@@ -147,7 +147,7 @@ void backgroundSyncEntrypoint() async {
   }
   // Predeterminada Telegram: subir solo lo nuevo por la Bot API en vez
   // de sincronizar contra el servidor Go.
-  final SyncResult result;
+  SyncResult result;
   if (WdFotosSettings.defaultStorage?.isTelegram ?? false) {
     try {
       final tg = await TelegramService.uploadAssets(
