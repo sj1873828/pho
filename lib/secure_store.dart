@@ -28,6 +28,11 @@ class SecureStore {
   static const String telegramToken = 'telegram_bot_token';
   static const String telegramChatId = 'telegram_chat_id';
   static const String telegramWebDavPassword = 'telegram_webdav_password';
+  // Cliente de cuenta Telegram (TDLib): api_id, api_hash y teléfono.
+  // Solo en el almacén seguro del dispositivo, nunca en el repo.
+  static const String telegramApiId = 'telegram_api_id';
+  static const String telegramApiHash = 'telegram_api_hash';
+  static const String telegramPhone = 'telegram_phone';
   static const String encryptionPassword = 'encryption_password_secure';
 
   static String storagePasswordKey(String storageId) =>
