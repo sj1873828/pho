@@ -507,7 +507,7 @@ class TelegramService {
       final targetId = int.tryParse(WdFotosSettings.telegramTargetChatId);
       final chatId = targetId ?? int.tryParse(_chatId);
       final sent = await TelegramClientService.instance.sendDocument(
-        filePath: path,
+        filePath: path!,
         caption: caption,
         chatId: chatId,
         topicId: _topicId,
