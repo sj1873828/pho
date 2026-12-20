@@ -225,7 +225,9 @@ class GalleryBodyState extends State<GalleryBody>
     _isRefreshing = true;
     if (widget.useLocal) {
       assetModel.refreshLocal(false);
-    } else if (WdFotosSettings.viewStorage?.isTelegram ?? false) {
+    } else if ((WdFotosSettings.viewStorage?.isTelegram ?? false) ||
+        (WdFotosSettings.defaultStorage?.isTelegram ?? false)) {
+      // Histórico local siempre, con o sin réplica WebDAV.
       await TelegramService.refreshDb();
       if (mounted) setState(() {});
     } else {
@@ -2138,9 +2140,13 @@ class GalleryBodyState extends State<GalleryBody>
                   if (widget.showAppBar) appBar(),
                   _filterBar(),
                   if (!widget.useLocal &&
-                      (WdFotosSettings.viewStorage?.isTelegram ?? false))
-                    // Nube = Telegram: histórico del JSON (local +
-                    // fusionado desde el WebDAV del usuario).
+                      ((WdFotosSettings.viewStorage?.isTelegram ?? false) ||
+                          (WdFotosSettings.defaultStorage?.isTelegram ??
+                              false)))
+                    // Nube = Telegram (de visionado o predeterminada):
+                    // histórico del JSON local, fusionado con la
+                    // réplica WebDAV solo si está configurada. Sin
+                    // WebDAV también se ve lo subido desde aquí.
                     const SliverFillRemaining(
                       hasScrollBody: true,
                       child: TelegramHistoryView(),
