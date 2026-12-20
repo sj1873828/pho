@@ -677,6 +677,7 @@ class TelegramHistoryView extends StatefulWidget {
 class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   final Map<String, String?> _previewUrls = {};
   final Map<String, Future<File?>> _thumbFiles = {};
+  final Set<String> _thumbTried = {};
 
   @override
   void initState() {
@@ -699,8 +700,8 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
 
   Widget _thumbBox(Widget child) {
     return SizedBox(
-      width: 56,
-      height: 56,
+      width: 72,
+      height: 72,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: child,
@@ -763,6 +764,13 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
 
   Widget _leading(TelegramEntry e) {
     if (e.thumbFile == null || e.thumbFile!.isEmpty) {
+      // Sin miniatura en caché: regenerarla una vez (copia local,
+      // vista previa de Telegram u original reducido) y refrescar.
+      if (_thumbTried.add(e.key)) {
+        TelegramService.ensureThumb(e).then((f) {
+          if (f != null && mounted) setState(() {});
+        });
+      }
       return _networkPreview(e);
     }
     final future = _thumbFiles.putIfAbsent(
@@ -792,7 +800,20 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
     if (entries.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: Center(child: Text(l10n.telegramNoHistory)),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.send_outlined, size: 48),
+              const SizedBox(height: 12),
+              Text(l10n.telegramNoHistory,
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(l10n.telegramNoHistoryHint,
+                  textAlign: TextAlign.center),
+            ],
+          ),
+        ),
       );
     }
     return ListView.builder(
