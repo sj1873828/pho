@@ -254,5 +254,20 @@
   "telegramDone": "Telegram: uploaded / skipped / failed",
   "telegramEncrypted": "Encrypted",
   "telegramPlain": "Plain",
-  "telegramRefreshHistory": "Refresh history from WebDAV"
+  "telegramRefreshHistory": "Refresh history from WebDAV",
+  "telegramClientTitle": "Telegram account (client, up to 2 GB)",
+  "telegramClientDesc": "Sign in with your phone and the Telegram code, like in the official app. Uploads up to 2 GB per file, without the bot 50 MB limit. Create your api_id and api_hash at my.telegram.org; they are stored only on this device",
+  "telegramApiId": "api_id",
+  "telegramApiHash": "api_hash",
+  "telegramPhone": "Phone (with prefix, e.g. +34…)",
+  "telegramConnect": "Connect account",
+  "telegramCode": "Telegram code",
+  "telegramSendCode": "Send code",
+  "telegramPassword2fa": "Two-step password",
+  "telegramLogout": "Log out of account",
+  "telegramSessionReady": "Signed in: uploads will use your account (up to 2 GB)",
+  "telegramSessionClosed": "No account session: uploads will use the bot (50 MB)",
+  "telegramWaitCode": "Telegram sent you a code: type it here",
+  "telegramWaitPassword": "Your account asks for the two-step password",
+  "sectionsView": "Sections"
 }
