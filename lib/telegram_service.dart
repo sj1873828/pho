@@ -631,7 +631,7 @@ class TelegramService {
             bytes = TelegramCrypto.decrypt(bytes, pw);
           }
         }
-        if (_looksLikeJpeg(bytes)) jpeg = bytes;
+        if (_looksLikeImage(bytes)) jpeg = bytes;
       } catch (_) {}
     }
     if ((jpeg == null || jpeg.isEmpty) &&
@@ -652,7 +652,7 @@ class TelegramService {
                 bytes = TelegramCrypto.decrypt(bytes, pw);
               }
             }
-            if (_looksLikeJpeg(bytes)) jpeg = bytes;
+            if (_looksLikeImage(bytes)) jpeg = bytes;
           }
         }
       } catch (_) {}
@@ -674,8 +674,13 @@ class TelegramService {
       } catch (_) {}
     }
     if (jpeg == null || jpeg.isEmpty) return null;
+    final normalized = _normalizeThumb(jpeg);
+    if (normalized == null) return null;
     try {
-      final name = await TelegramDb.saveThumb(entry.key, jpeg);
+      // Guardada internamente, unida al id (chat+mensaje) de la
+      // entrada, y anotada en el índice solo por su nombre.
+      final name = await TelegramDb.saveThumb(entry.key, normalized,
+          chatId: entry.chatId, messageId: entry.originalMessageId);
       await TelegramDb.instance.setThumbFile(entry.key, name);
       return TelegramDb.localThumbFile(entry.withThumbFile(name));
     } catch (_) {
@@ -683,8 +688,32 @@ class TelegramService {
     }
   }
 
-  static bool _looksLikeJpeg(List<int> b) =>
-      b.length > 3 && b[0] == 0xFF && b[1] == 0xD8;
+  static bool _looksLikeImage(List<int> b) =>
+      b.length > 11 &&
+      ((b[0] == 0xFF && b[1] == 0xD8) || // JPEG
+          (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) || // PNG
+          (b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46)); // WebP/RIFF
+
+  /// Deja la preview como JPEG pequeño (photo_manager puede dar PNG
+  /// según el origen; guardarlo como .jpg sin convertir dejaba
+  /// previews que la rejilla no siempre pintaba).
+  static Uint8List? _normalizeThumb(Uint8List bytes) {
+    try {
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) {
+        return _looksLikeImage(bytes) ? bytes : null;
+      }
+      var image = decoded;
+      if (decoded.width > 320 || decoded.height > 320) {
+        image = img.copyResize(decoded,
+            width: decoded.width >= decoded.height ? 320 : null,
+            height: decoded.height > decoded.width ? 320 : null);
+      }
+      return Uint8List.fromList(img.encodeJpg(image, quality: 70));
+    } catch (_) {
+      return _looksLikeImage(bytes) ? bytes : null;
+    }
+  }
 
   /// Sube [assets] (locales). Con [onlyNew] salta lo que ya consta en
   /// el histórico (misma huella nombre|fecha|tamaño, de cualquier
@@ -786,6 +815,21 @@ class TelegramService {
         thumb = await asset.thumbnailDataAsync();
       } catch (_) {}
     }
+    if ((thumb == null || thumb.isEmpty) && size <= 25 * 1024 * 1024) {
+      // Último respaldo para imágenes: reducir el propio archivo.
+      try {
+        final decoded = img.decodeImage(await file.readAsBytes());
+        if (decoded != null) {
+          final small = img.copyResize(decoded,
+              width: decoded.width >= decoded.height ? 320 : null,
+              height: decoded.height > decoded.width ? 320 : null);
+          thumb = Uint8List.fromList(img.encodeJpg(small, quality: 70));
+        }
+      } catch (_) {}
+    }
+    if (thumb != null && thumb.isNotEmpty) {
+      thumb = _normalizeThumb(thumb) ?? thumb;
+    }
     if (thumb != null && thumb.isNotEmpty) {
       if (encrypt) {
         final enc = TelegramCrypto.encrypt(thumb, password);
@@ -860,16 +904,23 @@ class TelegramService {
       );
     }
 
-    // Miniatura local para la rejilla del histórico/Nube: la misma
-    // vista previa JPEG de ~320 px (en vídeo es la captura), guardada
-    // solo en este dispositivo con nombre por hash. Si falla, la
-    // subida sigue siendo válida y se mostrará el icono.
+    // Preview INTERNA para Nube → Telegram: la misma vista previa
+    // JPEG, guardada en el soporte privado de la app unida al id del
+    // archivo subido (chat+mensaje) y verificada en disco antes de
+    // anotarla en el índice. Si algo falla se reintenta una vez; la
+    // subida sigue válida y ensureThumb la regenerará al abrir Nube.
+    final chatId = useClient
+        ? int.tryParse(WdFotosSettings.telegramTargetChatId)
+        : int.tryParse(_chatId);
     String? thumbFile;
     if (thumb != null && thumb.isNotEmpty) {
-      try {
-        thumbFile =
-            await TelegramDb.saveThumb('$deviceId:${entity.id}', thumb);
-      } catch (_) {}
+      for (var attempt = 0; attempt < 2 && thumbFile == null; attempt++) {
+        try {
+          thumbFile = await TelegramDb.saveThumb(
+              '$deviceId:${entity.id}', thumb,
+              chatId: chatId, messageId: msg.messageId);
+        } catch (_) {}
+      }
     }
 
     await TelegramDb.instance.upsert(TelegramEntry(
@@ -891,9 +942,7 @@ class TelegramService {
       previewMessageId: previewMessageId,
       previewFileId: previewFileId,
       remoteName: remoteName,
-      chatId: useClient
-          ? int.tryParse(WdFotosSettings.telegramTargetChatId)
-          : int.tryParse(_chatId),
+      chatId: chatId,
       chatTitle: useClient
           ? (WdFotosSettings.telegramTargetChatTitle.isEmpty
               ? 'Mensajes guardados'
