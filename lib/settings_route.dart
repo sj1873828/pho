@@ -12,6 +12,7 @@ import 'package:img_syncer/notifications/local_notifier.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/telegram_route.dart';
 import 'package:img_syncer/theme.dart';
+import 'package:img_syncer/wdfotos_backup.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:provider/provider.dart';
@@ -342,6 +343,49 @@ class SettingsRouteState extends State<SettingsRoute> {
               }
             },
           ),
+          tile(
+            Icons.lock_outline,
+            l10n.exportFullBackup,
+            l10n.exportFullBackupDesc,
+            onTap: () async {
+              final password = await _askBackupPassword(context);
+              if (password == null || password.isEmpty) return;
+              try {
+                final ok = await WdFotosBackup.exportFull(password);
+                if (ok && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.exportConfigDone)));
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${l10n.backupFailed}: $e')));
+                }
+              }
+            },
+          ),
+          tile(
+            Icons.lock_open_outlined,
+            l10n.importFullBackup,
+            l10n.importFullBackupDesc,
+            onTap: () async {
+              final password = await _askBackupPassword(context);
+              if (password == null || password.isEmpty) return;
+              try {
+                final ok = await WdFotosBackup.importFull(password);
+                if (ok && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.importConfigDone)));
+                  setState(() {});
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${l10n.backupFailed}: $e')));
+                }
+              }
+            },
+          ),
           const Divider(),
           tile(
             Icons.cleaning_services,
@@ -363,6 +407,42 @@ class SettingsRouteState extends State<SettingsRoute> {
         ],
       ),
     );
+  }
+
+  Future<String?> _askBackupPassword(BuildContext context) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.backupPassword),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.backupWarning),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(labelText: l10n.backupPassword),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
   }
 
   Future<String?> _askPassword(BuildContext context) async {
@@ -520,7 +600,7 @@ class AboutRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 版本号在构建时由 pubspec 注入，运行时读取。
-    const version = '1.0.2';
+    const version = '1.0.4';
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.about),
