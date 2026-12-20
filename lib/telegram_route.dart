@@ -1,0 +1,389 @@
+import 'package:flutter/material.dart';
+
+import 'package:img_syncer/global.dart';
+import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/telegram_db.dart';
+import 'package:img_syncer/telegram_service.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
+
+String telegramErrorText(Object e) {
+  if (e is TelegramException) {
+    switch (e.code) {
+      case 'notConfigured':
+        return l10n.telegramNotConfigured;
+      case 'needPassword':
+        return l10n.telegramNeedPassword;
+      case 'tooLarge':
+        return '${l10n.uploadFailed}: ${e.detail} (>50 MB)';
+      default:
+        return '${l10n.uploadFailed}: ${e.detail}';
+    }
+  }
+  return '${l10n.uploadFailed}: $e';
+}
+
+/// Ajustes de Telegram: bot, chat, tema/hilo, cifrado por defecto,
+/// copia JSON en WebDAV, subida total/nueva e histórico.
+class TelegramRoute extends StatefulWidget {
+  const TelegramRoute({Key? key}) : super(key: key);
+
+  @override
+  State<TelegramRoute> createState() => _TelegramRouteState();
+}
+
+class _TelegramRouteState extends State<TelegramRoute> {
+  final _token = TextEditingController();
+  final _chatId = TextEditingController();
+  final _topicId = TextEditingController();
+  final _webDavUrl = TextEditingController();
+  final _webDavUser = TextEditingController();
+  final _webDavPassword = TextEditingController();
+  final _deviceName = TextEditingController();
+  bool _encrypt = true;
+  bool _busy = false;
+  String _progress = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _token.text = WdFotosSettings.telegramToken;
+    _chatId.text = WdFotosSettings.telegramChatId;
+    _topicId.text = WdFotosSettings.telegramTopicId;
+    _webDavUrl.text = WdFotosSettings.telegramWebDavUrl;
+    _webDavUser.text = WdFotosSettings.telegramWebDavUser;
+    _webDavPassword.text = WdFotosSettings.telegramWebDavPassword;
+    _encrypt = WdFotosSettings.telegramEncryptByDefault;
+    TelegramDevice.name().then((name) {
+      if (mounted && _deviceName.text.isEmpty) _deviceName.text = name;
+    });
+    TelegramService.refreshDb().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _token,
+      _chatId,
+      _topicId,
+      _webDavUrl,
+      _webDavUser,
+      _webDavPassword,
+      _deviceName,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _save() async {
+    await WdFotosSettings.saveTelegramConfig(
+      token: _token.text,
+      chatId: _chatId.text,
+      topicId: _topicId.text,
+      encryptByDefault: _encrypt,
+      webDavUrl: _webDavUrl.text,
+      webDavUser: _webDavUser.text,
+      webDavPassword: _webDavPassword.text,
+    );
+    await TelegramDevice.setName(_deviceName.text);
+    _snack(l10n.telegramSaved);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (e) {
+      _snack(telegramErrorText(e));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = '';
+        });
+      }
+    }
+  }
+
+  Future<void> _upload({required bool onlyNew}) async {
+    await _save();
+    await _run(() async {
+      final assets = List.of(assetModel.localAssets);
+      final result = await TelegramService.uploadAssets(
+        assets,
+        onlyNew: onlyNew,
+        onProgress: (done, total, failed) {
+          if (mounted) {
+            setState(() =>
+                _progress = '${l10n.telegramUploading}: $done/$total');
+          }
+        },
+      );
+      _snack(
+          '${l10n.telegramDone}: ${result.uploaded} / ${result.skipped} / ${result.failed}');
+    });
+  }
+
+  Widget _field(TextEditingController controller, String label,
+      {bool obscure = false, TextInputType? keyboard}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: TextField(
+        controller: controller,
+        obscureText: obscure,
+        keyboardType: keyboard,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          labelText: label,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = WdFotosSettings.telegramConfigured;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.telegram)),
+      body: ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.send_outlined),
+            title: Text(l10n.telegram),
+            subtitle: Text(l10n.telegramDesc),
+          ),
+          _field(_token, l10n.telegramBotToken, obscure: true),
+          _field(_chatId, l10n.telegramChatId,
+              keyboard: TextInputType.text),
+          _field(_topicId, l10n.telegramTopicId,
+              keyboard: TextInputType.number),
+          SwitchListTile(
+            secondary: const Icon(Icons.lock_outlined),
+            title: Text(l10n.telegramEncryptByDefault),
+            subtitle: Text(_encrypt
+                ? l10n.telegramEncryptDesc
+                : l10n.telegramPlainWarning),
+            value: _encrypt,
+            onChanged: (v) => setState(() => _encrypt = v),
+          ),
+          ListTile(
+            leading: const Icon(Icons.password_outlined),
+            title: Text(l10n.encryptionPassword),
+            subtitle: Text(settingModel.encryptionPassword.isEmpty
+                ? l10n.telegramNeedPassword
+                : '••••••••'),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.cloud_outlined),
+            title: Text(l10n.telegramWebDavBackup),
+          ),
+          _field(_webDavUrl, l10n.telegramWebDavUrl,
+              keyboard: TextInputType.url),
+          _field(_webDavUser, l10n.username),
+          _field(_webDavPassword, l10n.password, obscure: true),
+          _field(_deviceName, l10n.telegramDeviceName),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  onPressed: _busy ? null : _save,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(l10n.save),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                            await _save();
+                            final bot =
+                                await TelegramService.testConnection();
+                            _snack(bot.isEmpty
+                                ? l10n.telegramConnectionOk
+                                : '${l10n.telegramConnectionOk}: @$bot');
+                          }),
+                  icon: const Icon(Icons.network_check_outlined),
+                  label: Text(l10n.telegramTestConnection),
+                ),
+                if (configured) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            await WdFotosSettings.setDefault(
+                                WdFotosSettings.telegramStorageId);
+                            _snack(l10n.defaultStorage);
+                            if (mounted) setState(() {});
+                          },
+                    icon: const Icon(Icons.star_outline),
+                    label: Text(l10n.setAsDefault),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            await WdFotosSettings.setView(
+                                WdFotosSettings.telegramStorageId);
+                            _snack(l10n.viewStorage);
+                            if (mounted) setState(() {});
+                          },
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: Text(l10n.viewStorage),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_busy || _progress.isNotEmpty)
+            ListTile(
+              leading: const CircularProgressIndicator(),
+              title: Text(_progress.isEmpty
+                  ? l10n.telegramUploading
+                  : _progress),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _upload(onlyNew: true),
+                  icon: const Icon(Icons.cloud_upload_outlined),
+                  label: Text(l10n.telegramUploadNew),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : () => _upload(onlyNew: false),
+                  icon: const Icon(Icons.sync_outlined),
+                  label: Text(l10n.telegramUploadAll),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                            await _save();
+                            await TelegramService.refreshDb();
+                            if (mounted) setState(() {});
+                          }),
+                  icon: const Icon(Icons.refresh_outlined),
+                  label: Text(l10n.telegramRefreshHistory),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 32),
+          ListTile(
+            leading: const Icon(Icons.history_outlined),
+            title: Text(l10n.telegramHistory),
+            subtitle: Text('${TelegramDb.instance.entries.length}'),
+          ),
+          const TelegramHistoryView(shrinkWrap: true),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}
+
+/// Histórico del JSON (local + fusionado desde WebDAV). En la pestaña
+/// Nube, cuando el almacenamiento de visionado es Telegram, esto es lo
+/// que se muestra. Las vistas previas en claro se cargan con su
+/// file_id; las cifradas muestran candado (no hay miniatura en claro).
+class TelegramHistoryView extends StatefulWidget {
+  const TelegramHistoryView({Key? key, this.shrinkWrap = false})
+      : super(key: key);
+  final bool shrinkWrap;
+
+  @override
+  State<TelegramHistoryView> createState() => _TelegramHistoryViewState();
+}
+
+class _TelegramHistoryViewState extends State<TelegramHistoryView> {
+  final Map<String, String?> _previewUrls = {};
+
+  @override
+  void initState() {
+    super.initState();
+    TelegramService.refreshDb().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Widget _leading(TelegramEntry e) {
+    if (e.encrypted || e.previewFileId == null) {
+      return CircleAvatar(
+        child: Icon(e.encrypted
+            ? Icons.lock_outline
+            : Icons.image_outlined),
+      );
+    }
+    final fileId = e.previewFileId!;
+    if (!_previewUrls.containsKey(fileId)) {
+      _previewUrls[fileId] = null;
+      TelegramService.fileDownloadUrl(fileId).then((url) {
+        if (mounted) setState(() => _previewUrls[fileId] = url);
+      });
+    }
+    final url = _previewUrls[fileId];
+    if (url == null) {
+      return const CircleAvatar(child: Icon(Icons.image_outlined));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(url,
+          width: 48, height: 48, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) =>
+              const CircleAvatar(child: Icon(Icons.broken_image_outlined))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = TelegramDb.instance.sorted;
+    if (entries.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(child: Text(l10n.telegramNoHistory)),
+      );
+    }
+    return ListView.builder(
+      shrinkWrap: widget.shrinkWrap,
+      physics: widget.shrinkWrap
+          ? const NeverScrollableScrollPhysics()
+          : null,
+      itemCount: entries.length,
+      itemBuilder: (context, i) {
+        final e = entries[i];
+        final date = e.date.length >= 10 ? e.date.substring(0, 10) : e.date;
+        return ListTile(
+          leading: _leading(e),
+          title: Text(e.name, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            '$date · ${e.deviceName} · '
+            '${e.encrypted ? l10n.telegramEncrypted : l10n.telegramPlain}'
+            '${e.topicId != null ? ' · topic ${e.topicId}' : ''}'
+            '${e.originalMessageId != null ? ' · #${e.originalMessageId}' : ''}',
+          ),
+          trailing: Icon(e.encrypted
+              ? Icons.lock_outline
+              : Icons.lock_open_outlined),
+        );
+      },
+    );
+  }
+}
