@@ -254,5 +254,20 @@
   "telegramDone": "Telegram：已上传 / 已跳过 / 失败",
   "telegramEncrypted": "已加密",
   "telegramPlain": "明文",
-  "telegramRefreshHistory": "从 WebDAV 刷新历史记录"
+  "telegramRefreshHistory": "从 WebDAV 刷新历史记录",
+  "telegramClientTitle": "Telegram 账户（客户端，最高 2 GB）",
+  "telegramClientDesc": "使用手机号和 Telegram 验证码登录，如官方应用一样。每个文件最高可上传 2 GB，不受机器人 50 MB 限制。在 my.telegram.org 创建 api_id 和 api_hash；仅保存在此设备上",
+  "telegramApiId": "api_id",
+  "telegramApiHash": "api_hash",
+  "telegramPhone": "手机号（含区号，如 +34…）",
+  "telegramConnect": "连接账户",
+  "telegramCode": "Telegram 验证码",
+  "telegramSendCode": "发送验证码",
+  "telegramPassword2fa": "两步验证密码",
+  "telegramLogout": "退出账户登录",
+  "telegramSessionReady": "已登录：将使用你的账户上传（最高 2 GB）",
+  "telegramSessionClosed": "未登录账户：将使用机器人上传（50 MB）",
+  "telegramWaitCode": "Telegram 已发送验证码：在此输入",
+  "telegramWaitPassword": "你的账户需要两步验证密码",
+  "sectionsView": "分区"
 }
