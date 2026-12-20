@@ -2,6 +2,8 @@
 >
 > — Ángel
 >
+> **wdFotos 1.0.4:** destino de subida de Telegram elegible entre grupos y canales con buscador; nombres opacos en Telegram (`<aleatorio>.bin`, sin nombre original, extensión real ni pie con pistas; la correspondencia vive solo en el histórico local/WebDAV y descifrar fuera sigue siendo el formato WDF1); la pestaña Nube muestra el histórico local de Telegram sin necesidad de réplica WebDAV; y copia completa cifrada `.wdfotos` (ajustes, nubes, secretos, histórico y sesión de Telegram) protegida con contraseña para reinstalar sin volver a iniciar sesión. Ese archivo equivale a acceso total a la cuenta: guardarlo como una contraseña.
+>
 > **wdFotos 1.0.3:** corrección de «Conectar cuenta» de Telegram (el bucle de recepción bloqueaba el envío de parámetros/teléfono) con mensajes visibles si faltan api_id/api_hash, y calendario mensual de verdad en Inicio.
 >
 > **wdFotos 1.0.2:** Telegram también como cliente de cuenta (TDLib, teléfono + código, hasta 2 GB por archivo; api_id/api_hash se crean en my.telegram.org y se guardan solo en el dispositivo), nombre de la nube en la información de cada foto y modos de Inicio secciones/cuadrícula/mosaico/calendario.
