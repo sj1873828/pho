@@ -17,7 +17,8 @@ import 'package:img_syncer/wdfotos_settings.dart';
 /// Errores con código estable; la interfaz los traduce.
 class TelegramException implements Exception {
   TelegramException(this.code, [this.detail = '']);
-  final String code; // notConfigured | needPassword | tooLarge | api
+  final String code; // notConfigured | needPassword | tooLarge | api |
+  // downloadUnavailable | decryptFailed | webDavNotConfigured
   final String detail;
   @override
   String toString() => detail.isEmpty ? code : '$code: $detail';
@@ -129,8 +130,65 @@ class TelegramCrypto {
         AEADParameters(KeyParameter(_key(password, salt)), 128, nonce, _aad));
     final out = Uint8List(cipher.getOutputSize(body.length));
     var len = cipher.processBytes(body, 0, body.length, out, 0);
-    len += cipher.doFinal(out, len);
+    try {
+      len += cipher.doFinal(out, len);
+    } catch (_) {
+      // Tag GCM no válido: contraseña distinta o archivo dañado.
+      throw TelegramException('decryptFailed');
+    }
     return Uint8List.sublistView(out, 0, len);
+  }
+
+  /// Descifra [input] (formato WDF1) a [output] por trozos, sin
+  /// cargar el archivo entero en RAM. El tag GCM se verifica al
+  /// final: si la contraseña no es la de la subida, lanza
+  /// TelegramException('decryptFailed') y borra la salida parcial.
+  /// Es decir: para ver un vídeo cifrado hay que descifrarlo entero
+  /// a un temporal antes de reproducir (no hay streaming cifrado).
+  static Future<void> decryptFile(
+      File input, File output, String password) async {
+    final raf = await input.open();
+    Uint8List header;
+    try {
+      header = await raf.read(32);
+    } finally {
+      await raf.close();
+    }
+    if (header.length < 32 ||
+        header[0] != _magic[0] ||
+        header[1] != _magic[1] ||
+        header[2] != _magic[2] ||
+        header[3] != _magic[3]) {
+      throw TelegramException('decryptFailed', 'formato WDF1 no reconocido');
+    }
+    final salt = Uint8List.sublistView(header, 4, 20);
+    final nonce = Uint8List.sublistView(header, 20, 32);
+    final cipher = GCMBlockCipher(AESEngine());
+    cipher.init(false,
+        AEADParameters(KeyParameter(_key(password, salt)), 128, nonce, _aad));
+    final sink = output.openWrite();
+    var ok = false;
+    try {
+      await for (final chunk in input.openRead(32)) {
+        final bytes =
+            chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
+        final out = Uint8List(cipher.getOutputSize(bytes.length));
+        final len = cipher.processBytes(bytes, 0, bytes.length, out, 0);
+        if (len > 0) sink.add(Uint8List.sublistView(out, 0, len));
+      }
+      final tail = Uint8List(32);
+      final tailLen = cipher.doFinal(tail, 0);
+      if (tailLen > 0) sink.add(Uint8List.sublistView(tail, 0, tailLen));
+      ok = true;
+    } catch (e) {
+      if (e is TelegramException) rethrow;
+      throw TelegramException('decryptFailed');
+    } finally {
+      await sink.close();
+      if (!ok && await output.exists()) {
+        await output.delete();
+      }
+    }
   }
 }
 
@@ -140,8 +198,9 @@ class TelegramCrypto {
 /// - Original SIEMPRE como documento (calidad original, sin la
 ///   compresión de `sendPhoto`).
 /// - Nombre opaco: en Telegram todo se sube como `<aleatorio>.bin`,
-///   sin nombre original ni extensión real, y el pie tampoco lleva
-///   nombre, fecha ni dispositivo. La correspondencia con el nombre
+///   sin nombre original ni extensión real, y sin caption: ningún
+///   texto acompaña al original ni a la vista previa. La
+///   correspondencia con el nombre
 ///   real vive solo en el histórico local/WebDAV. Descifrar fuera de
 ///   la app sigue igual: el contenido es el formato WDF1 de siempre.
 /// - Vista previa pequeña: documento opaco igual que el original
@@ -241,6 +300,295 @@ class TelegramService {
     );
   }
 
+  /// Subida manual del índice JSON al WebDAV configurado (botón en
+  /// ajustes de Telegram). Primero fusiona la copia remota para no
+  /// pisar entradas de otro dispositivo y luego sube el resultado.
+  /// La copia automática tras subir/borrar se mantiene igual.
+  /// Devuelve true si el servidor aceptó el JSON; lanza
+  /// TelegramException('webDavNotConfigured') si no hay URL WebDAV.
+  static Future<bool> pushIndexToWebDav() async {
+    if (WdFotosSettings.telegramWebDavUrl.trim().isEmpty) {
+      throw TelegramException('webDavNotConfigured');
+    }
+    final db = TelegramDb.instance;
+    await db.loadLocal();
+    await db.mergeFromWebDav(
+      WdFotosSettings.telegramWebDavUrl,
+      WdFotosSettings.telegramWebDavUser,
+      WdFotosSettings.telegramWebDavPassword,
+    );
+    return db.pushToWebDav(
+      WdFotosSettings.telegramWebDavUrl,
+      WdFotosSettings.telegramWebDavUser,
+      WdFotosSettings.telegramWebDavPassword,
+    );
+  }
+
+  /// Extensión real (sin punto) deducida del nombre guardado, para
+  /// que el reproductor/visor reconozca el temporal descifrado.
+  static String _extensionOf(TelegramEntry entry) {
+    final name = entry.name;
+    final dot = name.lastIndexOf('.');
+    if (dot > 0 && dot < name.length - 1) {
+      final ext = name.substring(dot + 1).toLowerCase();
+      if (RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext)) return ext;
+    }
+    return entry.isVideo ? 'mp4' : 'jpg';
+  }
+
+  /// Descarga el original de [entry] desde Telegram y devuelve un
+  /// archivo local listo para mostrar/reproducir: descifrado (WDF1,
+  /// con la contraseña de cifrado de ajustes) si la entrada va
+  /// cifrada, o tal cual si va en claro. El resultado se cachea en
+  /// el temporal de la app (nombre por hash, con la extensión real)
+  /// para reabrir sin descargar otra vez; el sistema puede purgarlo.
+  ///
+  /// Vías, en orden con reintento por la otra si la primera falla:
+  /// cuenta cliente TDLib (getMessage + downloadFile, hasta 2 GB) y
+  /// bot (getFile + descarga HTTPS; la Bot API solo deja descargar
+  /// hasta 20 MB). Sin sesión cliente ni bot utilizable lanza
+  /// TelegramException('downloadUnavailable'). Si va cifrado y no
+  /// hay contraseña, TelegramException('needPassword'); si la
+  /// contraseña no es la de la subida, 'decryptFailed'.
+  ///
+  /// No hay streaming: un vídeo cifrado se descarga entero y se
+  /// descifra entero a temporal antes de reproducir.
+  static Future<File> downloadEntryOriginal(
+    TelegramEntry entry, {
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final password = settingModel.encryptionPassword;
+    if (entry.encrypted && password.isEmpty) {
+      throw TelegramException('needPassword');
+    }
+    final tmpDir = await getTemporaryDirectory();
+    final viewDir = Directory('${tmpDir.path}/wdfotos_telegram_view');
+    if (!await viewDir.exists()) {
+      await viewDir.create(recursive: true);
+    }
+    final seed = '${entry.key}|${entry.uploadedAt}';
+    final ready = File(
+        '${viewDir.path}/${TelegramDb.hashedFileName(seed, _extensionOf(entry))}');
+    if (entry.size > 0 &&
+        await ready.exists() &&
+        await ready.length() == entry.size) {
+      onProgress?.call(entry.size, entry.size);
+      return ready;
+    }
+    final raw = File(
+        '${viewDir.path}/${TelegramDb.hashedFileName(seed, 'bin')}');
+
+    Future<File> viaClient(int messageId) async {
+      final path =
+          await TelegramClientService.instance.downloadMessageFile(
+        chatId: entry.chatId,
+        messageId: messageId,
+        onProgress: onProgress,
+      );
+      return File(path);
+    }
+
+    Future<File> viaBot() async {
+      final url = await fileDownloadUrl(entry.originalFileId!);
+      if (url == null) {
+        throw TelegramException(
+            'downloadUnavailable', 'getFile sin ruta (¿más de 20 MB?)');
+      }
+      final client = http.Client();
+      try {
+        final response =
+            await client.send(http.Request('GET', Uri.parse(url)));
+        if (response.statusCode != 200) {
+          throw TelegramException(
+              'downloadUnavailable', 'HTTP ${response.statusCode}');
+        }
+        final total = response.contentLength ?? 0;
+        var received = 0;
+        final sink = raw.openWrite();
+        try {
+          await for (final chunk in response.stream) {
+            sink.add(chunk);
+            received += chunk.length;
+            onProgress?.call(received, total);
+          }
+        } finally {
+          await sink.close();
+        }
+      } finally {
+        client.close();
+      }
+      return raw;
+    }
+
+    final canClient = entry.originalMessageId != null &&
+        WdFotosSettings.telegramClientConfigured;
+    final canBot = entry.originalFileId != null &&
+        entry.originalFileId!.isNotEmpty &&
+        WdFotosSettings.telegramBotConfigured;
+    if (!canClient && !canBot) {
+      throw TelegramException('downloadUnavailable',
+          'sin sesión de cuenta ni bot para esta entrada');
+    }
+    // Las entradas del bot no traen chatTitle y sus message_id son de
+    // la Bot API (no valen tal cual en TDLib): si el archivo cabe en
+    // el límite de descarga del bot (20 MB) se prueba antes el bot.
+    // En cualquier caso, si una vía falla se intenta la otra.
+    final botFirst =
+        canBot && entry.chatTitle == null && entry.size <= 20 * 1024 * 1024;
+    // 0 = bot, 1 = cliente con el id guardado, 2 = cliente con el id
+    // convertido de Bot API a TDLib (id << 20, fórmula de TDLib):
+    // permite descargar con la cuenta una subida hecha por el bot,
+    // también si pasa de los 20 MB que deja bajar el bot.
+    final attempts = <int>[
+      if (botFirst) 0,
+      if (canClient && entry.chatTitle == null) 2,
+      if (canClient) 1,
+      if (canBot && !botFirst) 0,
+    ];
+    File? downloaded;
+    Object? lastError;
+    for (final attempt in attempts) {
+      try {
+        if (attempt != 0 && !await _useClient()) {
+          throw TelegramException(
+              'downloadUnavailable', 'sesión de cuenta no iniciada');
+        }
+        downloaded = attempt == 0
+            ? await viaBot()
+            : await viaClient(attempt == 2
+                ? entry.originalMessageId! << 20
+                : entry.originalMessageId!);
+        break;
+      } catch (e) {
+        lastError = e;
+        if (await raw.exists()) await raw.delete();
+      }
+    }
+    if (downloaded == null) {
+      if (lastError is TelegramException &&
+          lastError.code == 'downloadUnavailable') {
+        throw lastError;
+      }
+      throw TelegramException('downloadUnavailable', '$lastError');
+    }
+
+    try {
+      if (entry.encrypted) {
+        await TelegramCrypto.decryptFile(downloaded, ready, password);
+      } else if (downloaded.path == raw.path) {
+        // Descargado por el bot a nuestro temporal: se renombra a la
+        // caché (enlazarlo y borrar el temporal rompería el enlace).
+        if (await ready.exists()) await ready.delete();
+        await raw.rename(ready.path);
+      } else if (downloaded.path != ready.path) {
+        // Archivo de TDLib: enlace simbólico para no duplicar un
+        // vídeo grande en disco; si el sistema no deja, copia.
+        try {
+          if (await ready.exists()) await ready.delete();
+          await Link(ready.path).create(downloaded.path);
+        } catch (_) {
+          await downloaded.copy(ready.path);
+        }
+      }
+    } finally {
+      if (downloaded.path == raw.path && await raw.exists()) {
+        await raw.delete();
+      }
+    }
+    onProgress?.call(entry.size, entry.size);
+    return ready;
+  }
+
+  /// Borra una entrada del histórico (para el swipe en Nube):
+  /// mensajes original y vista previa en Telegram, entrada del
+  /// índice local, su miniatura y réplica WebDAV si está configurada.
+  ///
+  /// Devuelve true si todo quedó borrado. Devuelve false si la parte
+  /// local se borró pero Telegram (o la réplica WebDAV) no confirmó:
+  /// p. ej. bot sin permiso o mensaje de más de 48 h en un grupo,
+  /// canal sin permiso de borrado, o entrada antigua sin message_id.
+  /// La entrada local se quita igualmente para que no quede atrapada
+  /// en la lista; quien llama decide qué mensaje enseñar con el bool.
+  static Future<bool> deleteEntry(TelegramEntry entry) async {
+    final messageIds = <int>{
+      if (entry.originalMessageId != null) entry.originalMessageId!,
+      if (entry.previewMessageId != null) entry.previewMessageId!,
+    }.toList();
+
+    var remoteOk = messageIds.isNotEmpty;
+    if (messageIds.isNotEmpty) {
+      remoteOk = false;
+      Future<void> viaClient(List<int> ids) async {
+        if (!await _useClient()) {
+          throw TelegramException(
+              'downloadUnavailable', 'sesión de cuenta no iniciada');
+        }
+        await TelegramClientService.instance.deleteMessages(
+          chatId: entry.chatId,
+          messageIds: ids,
+        );
+      }
+
+      Future<void> viaBot() async {
+        final chatId = (entry.chatId ?? int.tryParse(_chatId))?.toString();
+        if (chatId == null) {
+          throw TelegramException('downloadUnavailable', 'sin chat_id');
+        }
+        for (final id in messageIds) {
+          await _getJson('deleteMessage', {
+            'chat_id': chatId,
+            'message_id': id.toString(),
+          });
+        }
+      }
+
+      final canClient = WdFotosSettings.telegramClientConfigured;
+      final canBot = WdFotosSettings.telegramBotConfigured;
+      // Entrada sin chatTitle = subida con bot (sus ids son de la Bot
+      // API): bot primero y, si no puede, cliente con los ids
+      // convertidos a TDLib (id << 20) antes que con los ids tal
+      // cual (un id pequeño en TDLib podría no borrar nada y dar un
+      // falso OK). Con chatTitle = cuenta cliente primero.
+      // 0 = bot, 1 = cliente ids tal cual, 2 = cliente ids << 20.
+      final attempts = <int>[
+        if (canBot && entry.chatTitle == null) 0,
+        if (canClient && entry.chatTitle == null) 2,
+        if (canClient) 1,
+        if (canBot && entry.chatTitle != null) 0,
+      ];
+      for (final attempt in attempts) {
+        try {
+          if (attempt == 0) {
+            await viaBot();
+          } else if (attempt == 2) {
+            await viaClient(
+                messageIds.map((id) => id << 20).toList());
+          } else {
+            await viaClient(messageIds);
+          }
+          remoteOk = true;
+          break;
+        } catch (_) {
+          // Se prueba la otra vía; si ninguna confirma, remoteOk
+          // queda false pero la parte local se borra igual.
+        }
+      }
+    }
+
+    await TelegramDb.instance.remove(entry.key);
+    await TelegramDb.deleteThumb(entry);
+
+    var replicaOk = true;
+    if (WdFotosSettings.telegramWebDavUrl.isNotEmpty) {
+      replicaOk = await TelegramDb.instance.pushToWebDav(
+        WdFotosSettings.telegramWebDavUrl,
+        WdFotosSettings.telegramWebDavUser,
+        WdFotosSettings.telegramWebDavPassword,
+      );
+    }
+    return remoteOk && replicaOk;
+  }
+
   /// Sube [assets] (locales). Con [onlyNew] salta lo que ya consta en
   /// el histórico (misma huella nombre|fecha|tamaño, de cualquier
   /// dispositivo). Sin [onlyNew] sube todo lo pasado: «sincronizar
@@ -323,7 +671,8 @@ class TelegramService {
     if (size > maxBytes) {
       throw TelegramException('tooLarge', name);
     }
-    final caption = _caption(encrypted: encrypt);
+    // Sin caption: ni en el original ni en la vista previa se manda
+    // ningún texto (pedido de Ángel, 1.0.5).
     final remoteName = _opaqueName();
     final previewRemoteName = _opaqueName();
 
@@ -342,7 +691,6 @@ class TelegramService {
           field: 'document',
           filename: previewRemoteName,
           bytes: enc,
-          caption: caption,
         );
         previewMessageId = msg.messageId;
         previewFileId = msg.fileId;
@@ -353,7 +701,6 @@ class TelegramService {
           field: 'photo',
           filename: previewRemoteName,
           bytes: thumb,
-          caption: caption,
         );
         previewMessageId = msg.messageId;
         previewFileId = msg.fileId;
@@ -381,7 +728,6 @@ class TelegramService {
           field: 'document',
           filename: remoteName,
           filePath: tmp.path,
-          caption: caption,
         );
       } finally {
         if (await tmp.exists()) await tmp.delete();
@@ -393,7 +739,6 @@ class TelegramService {
         field: 'document',
         filename: remoteName,
         filePath: file.path,
-        caption: caption,
       );
     } else {
       final originalBytes = await file.readAsBytes();
@@ -408,12 +753,24 @@ class TelegramService {
         field: 'document',
         filename: remoteName,
         bytes: payload,
-        caption: caption,
       );
+    }
+
+    // Miniatura local para la rejilla del histórico/Nube: la misma
+    // vista previa JPEG de ~320 px (en vídeo es la captura), guardada
+    // solo en este dispositivo con nombre por hash. Si falla, la
+    // subida sigue siendo válida y se mostrará el icono.
+    String? thumbFile;
+    if (thumb != null && thumb.isNotEmpty) {
+      try {
+        thumbFile =
+            await TelegramDb.saveThumb('$deviceId:${entity.id}', thumb);
+      } catch (_) {}
     }
 
     await TelegramDb.instance.upsert(TelegramEntry(
       key: '$deviceId:${entity.id}',
+      thumbFile: thumbFile,
       localId: entity.id,
       name: name,
       date: date,
@@ -452,12 +809,6 @@ class TelegramService {
     return '$hex.bin';
   }
 
-  static String _caption({
-    required bool encrypted,
-  }) {
-    // Pie sin pistas: ni nombre, ni fecha, ni dispositivo.
-    return 'wdFotos${encrypted ? ' · AES-256-GCM' : ''}';
-  }
 
   /// Envía por la vía que toque: cliente de cuenta (archivo en disco,
   /// hasta 2 GB; los bytes pequeños se vuelcan a temporal) o bot.
@@ -468,7 +819,6 @@ class TelegramService {
     required String filename,
     Uint8List? bytes,
     String? filePath,
-    required String caption,
   }) async {
     if (!useClient) {
       return _sendFile(
@@ -476,7 +826,6 @@ class TelegramService {
         field: field,
         filename: filename,
         bytes: bytes!,
-        caption: caption,
       );
     }
     var path = filePath;
@@ -508,7 +857,6 @@ class TelegramService {
       final chatId = targetId ?? int.tryParse(_chatId);
       final sent = await TelegramClientService.instance.sendDocument(
         filePath: path!,
-        caption: caption,
         chatId: chatId,
         topicId: _topicId,
       );
@@ -528,7 +876,6 @@ class TelegramService {
     required String field,
     required String filename,
     required Uint8List bytes,
-    required String caption,
   }) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       final req = http.MultipartRequest(
@@ -538,7 +885,7 @@ class TelegramService {
       if (topic != null) {
         req.fields['message_thread_id'] = topic.toString();
       }
-      req.fields['caption'] = caption;
+      // Sin campo caption: la Bot API no muestra ningún texto.
       req.files.add(http.MultipartFile.fromBytes(field, bytes,
           filename: filename));
       final streamed =
