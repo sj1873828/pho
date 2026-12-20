@@ -474,7 +474,7 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get importConfig => "导入配置";
   @override
-  String get exportConfigDesc => "将设置、云存储和路径保存到 JSON 文件。包含密码：请妥善保管";
+  String get exportConfigDesc => "将设置、云存储和路径保存到 JSON 文件。不包含密码和 Telegram 令牌：它们保存在设备的安全存储中";
   @override
   String get exportConfigDone => "配置已导出";
   @override
@@ -591,4 +591,115 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get photosCount => '张照片';
 
+
+  @override
+  String get themeMode => "主题";
+
+  @override
+  String get themeLight => "浅色";
+
+  @override
+  String get themeDark => "深色";
+
+  @override
+  String get themeAmoled => "AMOLED";
+
+  @override
+  String get accentColor => "强调色";
+
+  @override
+  String get showEncryptedAlways => "始终显示加密文件";
+
+  @override
+  String get showEncryptedAlwaysDesc => "关闭时，加密文件仅在“仅加密文件”中显示";
+
+  @override
+  String get onlyEncrypted => "仅加密文件";
+
+  @override
+  String get noEncryptedPhotos => "没有加密照片";
+
+  @override
+  String get encryptCloudHint => "已在云端：请从本地加密上传";
+
+  @override
+  String get showStorageTags => "将存储位置显示为标签";
+
+  @override
+  String get telegram => "Telegram";
+
+  @override
+  String get telegramDesc => "使用你自己的机器人将照片和视频以原始质量上传到 Telegram 聊天或主题";
+
+  @override
+  String get telegramBotToken => "机器人令牌";
+
+  @override
+  String get telegramChatId => "Chat ID";
+
+  @override
+  String get telegramTopicId => "主题/话题 ID（可选）";
+
+  @override
+  String get telegramEncryptByDefault => "上传前加密";
+
+  @override
+  String get telegramEncryptDesc => "使用你的加密密码进行 AES-256-GCM 加密。默认开启；仅在需要明文上传时关闭";
+
+  @override
+  String get telegramPlainWarning => "未加密：任何能访问该聊天的人都能看到你的照片明文";
+
+  @override
+  String get telegramWebDavBackup => "在你的 WebDAV 上备份历史记录（JSON）";
+
+  @override
+  String get telegramWebDavUrl => "JSON 文件或其文件夹的 WebDAV URL";
+
+  @override
+  String get telegramDeviceName => "此设备名称";
+
+  @override
+  String get telegramTestConnection => "测试连接";
+
+  @override
+  String get telegramConnectionOk => "连接正常";
+
+  @override
+  String get telegramUploadAll => "将全部内容同步到 Telegram";
+
+  @override
+  String get telegramUploadNew => "仅将新内容上传到 Telegram";
+
+  @override
+  String get uploadToTelegram => "上传到 Telegram";
+
+  @override
+  String get telegramHistory => "Telegram 历史记录";
+
+  @override
+  String get telegramNoHistory => "历史记录中尚无 Telegram 上传";
+
+  @override
+  String get telegramNotConfigured => "请先设置 Telegram 机器人令牌和 Chat ID";
+
+  @override
+  String get telegramNeedPassword => "加密已开启但未设置加密密码：上传前请在设置中填写";
+
+  @override
+  String get telegramSaved => "Telegram 已保存";
+
+  @override
+  String get telegramUploading => "正在上传到 Telegram";
+
+  @override
+  String get telegramDone => "Telegram：已上传 / 已跳过 / 失败";
+
+  @override
+  String get telegramEncrypted => "已加密";
+
+  @override
+  String get telegramPlain => "明文";
+
+  @override
+  String get telegramRefreshHistory => "从 WebDAV 刷新历史记录";
 }
