@@ -21,6 +21,7 @@ class HomeBody extends StatefulWidget {
 }
 
 class _HomeBodyState extends State<HomeBody> {
+  DateTime _calMonth = DateTime(DateTime.now().year, DateTime.now().month);
   @override
   void initState() {
     super.initState();
@@ -263,70 +264,160 @@ class _HomeBodyState extends State<HomeBody> {
     );
   }
 
-  /// Calendario: meses con sus días y miniaturas de cada día.
+  /// Calendario de verdad: rejilla mensual lunes-domingo, cada día
+  /// con la miniatura de su primera foto y contador si hay más.
+  /// Flechas para cambiar de mes; tocar un día abre su primera foto.
   Widget _calendarBody(List<Asset> all, String locale) {
-    final byMonth = <String, List<Asset>>{};
+    final month = _calMonth;
+    final byDay = <int, List<Asset>>{};
     for (final a in all) {
       final d = a.dateCreated();
-      final key = '${d.year}-${d.month.toString().padLeft(2, '0')}';
-      byMonth.putIfAbsent(key, () => <Asset>[]).add(a);
+      if (d.year == month.year && d.month == month.month) {
+        byDay.putIfAbsent(d.day, () => <Asset>[]).add(a);
+      }
     }
-    final months = byMonth.keys.toList()..sort((a, b) => b.compareTo(a));
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 110),
-      itemCount: months.length,
-      itemBuilder: (_, mi) {
-        final items = byMonth[months[mi]]!;
-        final byDay = <int, List<Asset>>{};
-        for (final a in items) {
-          byDay.putIfAbsent(a.dateCreated().day, () => <Asset>[]).add(a);
-        }
-        final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final first = DateTime(month.year, month.month, 1);
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final lead = first.weekday - 1; // lunes = 0 huecos
+    final cells = lead + daysInMonth;
+    final rows = (cells / 7).ceil();
+    final now = DateTime.now();
+    final weekdays = locale == 'en'
+        ? const <String>['M', 'T', 'W', 'T', 'F', 'S', 'S']
+        : locale == 'zh'
+            ? const <String>['一', '二', '三', '四', '五', '六', '日']
+            : const <String>['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 110),
+      children: [
+        Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+            IconButton(
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => setState(() =>
+                  _calMonth = DateTime(month.year, month.month - 1)),
+            ),
+            Expanded(
               child: Text(
-                wdMonthYear(items.first.dateCreated(), locale),
+                wdMonthYear(month, locale),
+                textAlign: TextAlign.center,
                 style: Theme.of(context)
                     .textTheme
                     .titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
-            for (final day in days) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                child: Text(
-                  wdFullDate(byDay[day]!.first.dateCreated(), locale),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 4,
-                  crossAxisSpacing: 4,
-                ),
-                itemCount: byDay[day]!.length,
-                itemBuilder: (_, i) {
-                  final dayItems = byDay[day]!;
-                  return LayoutBuilder(
-                    builder: (_, c) => _thumbSized(
-                        dayItems[i], c.maxWidth, c.maxWidth,
-                        onTap: () => _openViewer(dayItems, i)),
-                  );
-                },
-              ),
-            ],
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => setState(() =>
+                  _calMonth = DateTime(month.year, month.month + 1)),
+            ),
           ],
-        );
-      },
+        ),
+        Row(
+          children: [
+            for (final w in weekdays)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(w,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelLarge),
+                ),
+              ),
+          ],
+        ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 3,
+            crossAxisSpacing: 3,
+            childAspectRatio: 0.82,
+          ),
+          itemCount: rows * 7,
+          itemBuilder: (_, i) {
+            final day = i - lead + 1;
+            if (day < 1 || day > daysInMonth) {
+              return const SizedBox.shrink();
+            }
+            final items = byDay[day] ?? const <Asset>[];
+            final isToday = now.year == month.year &&
+                now.month == month.month &&
+                now.day == day;
+            return GestureDetector(
+              onTap: items.isEmpty
+                  ? null
+                  : () => _openViewer(items, 0),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: isToday
+                      ? Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2)
+                      : null,
+                  color: items.isEmpty
+                      ? Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withOpacity(0.45)
+                      : null,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (items.isNotEmpty)
+                      LayoutBuilder(
+                        builder: (_, c) => _thumbSized(
+                            items.first, c.maxWidth, c.maxHeight),
+                      ),
+                    Positioned(
+                      top: 2,
+                      left: 4,
+                      child: Text(
+                        '$day',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: items.isEmpty
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                              : Colors.white,
+                          shadows: items.isEmpty
+                              ? null
+                              : const <Shadow>[
+                                  Shadow(blurRadius: 4, color: Colors.black)
+                                ],
+                        ),
+                      ),
+                    ),
+                    if (items.length > 1)
+                      Positioned(
+                        right: 3,
+                        bottom: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text('${items.length}',
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 11)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 
