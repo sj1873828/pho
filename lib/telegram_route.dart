@@ -129,6 +129,105 @@ class _TelegramRouteState extends State<TelegramRoute> {
         .showSnackBar(SnackBar(content: Text(text)));
   }
 
+  String _kindLabel(String kind) {
+    switch (kind) {
+      case 'channel':
+        return l10n.telegramKindChannel;
+      case 'group':
+        return l10n.telegramKindGroup;
+      case 'saved':
+        return l10n.telegramSavedMessages;
+      default:
+        return l10n.telegramKindPrivate;
+    }
+  }
+
+  /// Selector de destino: buscador primero y debajo grupos, canales
+  /// y chats de la cuenta. Al tocar uno queda guardado como destino.
+  Future<void> _chooseDestination() async {
+    List<TelegramChatChoice> chats;
+    try {
+      chats = await TelegramClientService.instance.listChats();
+    } catch (e) {
+      _snack(telegramErrorText(e));
+      return;
+    }
+    if (!mounted) return;
+    final search = TextEditingController();
+    final chosen = await showModalBottomSheet<TelegramChatChoice>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final q = search.text.trim().toLowerCase();
+          final filtered = chats
+              .where((c) => q.isEmpty || c.title.toLowerCase().contains(q))
+              .toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.75,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: TextField(
+                      controller: search,
+                      autofocus: true,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.search),
+                        labelText: l10n.telegramSearchDestination,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final c = filtered[i];
+                        final selected = c.kind == 'saved'
+                            ? WdFotosSettings.telegramTargetChatId.isEmpty
+                            : WdFotosSettings.telegramTargetChatId ==
+                                c.id.toString();
+                        return ListTile(
+                          leading: Icon(c.kind == 'channel'
+                              ? Icons.campaign_outlined
+                              : c.kind == 'group'
+                                  ? Icons.group_outlined
+                                  : c.kind == 'saved'
+                                      ? Icons.bookmark_outline
+                                      : Icons.person_outline),
+                          title: Text(c.title,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(_kindLabel(c.kind)),
+                          trailing:
+                              selected ? const Icon(Icons.check) : null,
+                          onTap: () => Navigator.pop(ctx, c),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    search.dispose();
+    if (chosen == null) return;
+    if (chosen.kind == 'saved') {
+      await WdFotosSettings.saveTelegramTarget('', '');
+    } else {
+      await WdFotosSettings.saveTelegramTarget(
+          chosen.id.toString(), chosen.title);
+    }
+    _snack('${l10n.telegramDestination}: ${chosen.title}');
+    if (mounted) setState(() {});
+  }
+
   Future<void> _save() async {
     await WdFotosSettings.saveTelegramConfig(
       token: _token.text,
@@ -311,6 +410,18 @@ class _TelegramRouteState extends State<TelegramRoute> {
                     ],
                   ),
                 ),
+                if (state == 'ready') ...[
+                  ListTile(
+                    leading: const Icon(Icons.folder_outlined),
+                    title: Text(l10n.telegramDestination),
+                    subtitle: Text(
+                        WdFotosSettings.telegramTargetChatTitle.isEmpty
+                            ? l10n.telegramSavedMessages
+                            : WdFotosSettings.telegramTargetChatTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _busy ? null : () => _run(_chooseDestination),
+                  ),
+                ],
               ],
             );
           }),
@@ -465,9 +576,20 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   @override
   void initState() {
     super.initState();
+    TelegramDb.instance.revision.addListener(_refresh);
     TelegramService.refreshDb().then((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    TelegramDb.instance.revision.removeListener(_refresh);
+    super.dispose();
   }
 
   Widget _leading(TelegramEntry e) {
@@ -522,6 +644,7 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
           subtitle: Text(
             '$date · ${e.deviceName} · '
             '${e.encrypted ? l10n.telegramEncrypted : l10n.telegramPlain}'
+            '${e.chatTitle != null && e.chatTitle!.isNotEmpty ? ' · ${e.chatTitle}' : ''}'
             '${e.topicId != null ? ' · topic ${e.topicId}' : ''}'
             '${e.originalMessageId != null ? ' · #${e.originalMessageId}' : ''}',
           ),
