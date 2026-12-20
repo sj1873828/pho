@@ -700,4 +700,50 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get telegramRefreshHistory => "Actualizar histórico desde WebDAV";
+
+  @override
+  String get telegramClientTitle => "Cuenta de Telegram (cliente, hasta 2 GB)";
+
+  @override
+  String get telegramClientDesc => "Entra con tu teléfono y el código de Telegram, como en la app oficial. Sube hasta 2 GB por archivo, sin el límite de 50 MB del bot. Crea tu api_id y api_hash en my.telegram.org; se guardan solo en este dispositivo";
+
+  @override
+  String get telegramApiId => "api_id";
+
+  @override
+  String get telegramApiHash => "api_hash";
+
+  @override
+  String get telegramPhone => "Teléfono (con prefijo, p. ej. +34…)";
+
+  @override
+  String get telegramConnect => "Conectar cuenta";
+
+  @override
+  String get telegramCode => "Código de Telegram";
+
+  @override
+  String get telegramSendCode => "Enviar código";
+
+  @override
+  String get telegramPassword2fa => "Contraseña en dos pasos";
+
+  @override
+  String get telegramLogout => "Cerrar sesión de la cuenta";
+
+  @override
+  String get telegramSessionReady => "Sesión iniciada: se subirá con tu cuenta (hasta 2 GB)";
+
+  @override
+  String get telegramSessionClosed => "Sin sesión de cuenta: se subirá con el bot (50 MB)";
+
+  @override
+  String get telegramWaitCode => "Telegram te ha enviado un código: escríbelo aquí";
+
+  @override
+  String get telegramWaitPassword => "Tu cuenta pide la contraseña en dos pasos";
+
+  @override
+  String get sectionsView => "Secciones";
+
 }
