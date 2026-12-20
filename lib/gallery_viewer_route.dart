@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'event_bus.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:img_syncer/video_route.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/global.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
@@ -241,7 +242,17 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
           ),
           title: currentAsset.isLocal()
               ? Text(l10n.local, style: textTheme.titleMedium)
-              : Text(l10n.cloud, style: textTheme.titleMedium),
+              : Text(
+                  // Qué nube es: nombre y tipo (WebDAV, Telegram…).
+                  // Remoto = nube de visionado; si no hay, la
+                  // predeterminada.
+                  () {
+                    final storage = WdFotosSettings.viewStorage ??
+                        WdFotosSettings.defaultStorage;
+                    if (storage == null) return l10n.cloud;
+                    return '${l10n.cloud} · ${storage.name} (${storage.drive})';
+                  }(),
+                  style: textTheme.titleMedium),
           subtitle: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: FutureBuilder(
