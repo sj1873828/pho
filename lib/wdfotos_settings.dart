@@ -100,6 +100,10 @@ class WdFotosSettings {
   static String telegramApiId = '';
   static String telegramApiHash = '';
   static String telegramPhone = '';
+  // Destino elegido para subir con la cuenta (grupo/canal/chat).
+  // Vacío = Mensajes guardados. No es secreto: va en preferencias.
+  static String telegramTargetChatId = '';
+  static String telegramTargetChatTitle = '';
 
   static bool get telegramBotConfigured =>
       telegramToken.isNotEmpty && telegramChatId.isNotEmpty;
@@ -207,6 +211,8 @@ class WdFotosSettings {
     telegramApiId = await SecureStore.read(SecureStore.telegramApiId);
     telegramApiHash = await SecureStore.read(SecureStore.telegramApiHash);
     telegramPhone = await SecureStore.read(SecureStore.telegramPhone);
+    telegramTargetChatId = prefs.getString('wd_telegram_target_chat_id') ?? '';
+    telegramTargetChatTitle = prefs.getString('wd_telegram_target_chat_title') ?? '';
     _ensureTelegramEntry();
     final secureEncPw =
         await SecureStore.read(SecureStore.encryptionPassword);
@@ -274,6 +280,15 @@ class WdFotosSettings {
       settingModel.setRemoteStorageSetted(true);
     }
     await _saveStorages(prefs);
+    settingModel.notifySettingsChanged();
+  }
+
+  static Future<void> saveTelegramTarget(String chatId, String title) async {
+    telegramTargetChatId = chatId.trim();
+    telegramTargetChatTitle = title.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('wd_telegram_target_chat_id', telegramTargetChatId);
+    await prefs.setString('wd_telegram_target_chat_title', telegramTargetChatTitle);
     settingModel.notifySettingsChanged();
   }
 
@@ -605,7 +620,7 @@ class WdFotosSettings {
     final data = <String, dynamic>{
       'app': 'wdFotos',
       'configVersion': 1,
-      'appVersion': '1.0.2',
+      'appVersion': '1.0.4',
       'viewMode': settingModel.viewMode,
       'localColumns': settingModel.localColumns,
       'cloudColumns': settingModel.cloudColumns,
