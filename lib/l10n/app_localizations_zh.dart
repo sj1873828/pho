@@ -843,4 +843,13 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get telegramNoHistoryHint => "这里只会显示你通过本应用上传到 Telegram 的照片和视频，并附带缩略图。";
 
+
+  @override
+  String get telegramDiagEntries => "索引中的条目";
+
+  @override
+  String get telegramDiagPreviews => "此设备上的预览";
+
+  @override
+  String get telegramDiagRegenerating => "正在重新生成预览…";
 }
