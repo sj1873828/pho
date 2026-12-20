@@ -271,5 +271,18 @@
   "telegramSessionClosed": "未登录账户：将使用机器人上传（50 MB）",
   "telegramWaitCode": "Telegram 已发送验证码：在此输入",
   "telegramWaitPassword": "你的账户需要两步验证密码",
-  "sectionsView": "分区"
+  "sectionsView": "分区",
+  "telegramDestination": "Telegram 上传目标",
+  "telegramSearchDestination": "搜索群组或频道",
+  "telegramSavedMessages": "收藏夹",
+  "telegramKindGroup": "群组",
+  "telegramKindChannel": "频道",
+  "telegramKindPrivate": "私聊",
+  "exportFullBackup": "导出完整加密备份",
+  "exportFullBackupDesc": "将全部设置、云、密钥、历史记录和 Telegram 会话保存在带密码加密的 .wdfotos 文件中，重装时无需重新登录",
+  "importFullBackup": "导入完整加密备份",
+  "importFullBackupDesc": "恢复 .wdfotos 文件中的全部内容，包括 Telegram 会话",
+  "backupPassword": "备份密码",
+  "backupWarning": "此文件等同于对你的 Telegram 账户和云的完全访问权限。请像密码一样保管，不要分享。",
+  "backupFailed": "备份失败（密码错误？）"
 }
