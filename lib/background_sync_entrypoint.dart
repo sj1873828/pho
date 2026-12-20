@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:img_syncer/asset.dart';
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/l10n/app_localizations_en.dart';
+import 'package:img_syncer/l10n/app_localizations_es.dart';
 import 'package:img_syncer/l10n/app_localizations_zh.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
@@ -47,9 +48,12 @@ void backgroundSyncEntrypoint() async {
   // Headless isolate 没有 BuildContext，无法走 initI18n(context)；
   // 直接构造 localization 实例供 LocalNotifier.sendSyncCompleteNotification 使用，
   // 否则全局 `late AppLocalizations l10n` 会抛 LateInitializationError。
-  l10n = Platform.localeName.toLowerCase().startsWith('zh')
+  final localeName = Platform.localeName.toLowerCase();
+  l10n = localeName.startsWith('zh')
       ? AppLocalizationsZh()
-      : AppLocalizationsEn();
+      : localeName.startsWith('es')
+          ? AppLocalizationsEs()
+          : AppLocalizationsEn();
 
   // Step 3: 写 prefs 信号（entrypoint 跑过的可观测证据）
   final prefs = await SharedPreferences.getInstance();
