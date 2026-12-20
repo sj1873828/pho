@@ -271,5 +271,18 @@
   "telegramSessionClosed": "No account session: uploads will use the bot (50 MB)",
   "telegramWaitCode": "Telegram sent you a code: type it here",
   "telegramWaitPassword": "Your account asks for the two-step password",
-  "sectionsView": "Sections"
+  "sectionsView": "Sections",
+  "telegramDestination": "Telegram upload destination",
+  "telegramSearchDestination": "Search group or channel",
+  "telegramSavedMessages": "Saved Messages",
+  "telegramKindGroup": "Group",
+  "telegramKindChannel": "Channel",
+  "telegramKindPrivate": "Private chat",
+  "exportFullBackup": "Export full encrypted backup",
+  "exportFullBackupDesc": "All settings, clouds, secrets, history and the Telegram session in a password-encrypted .wdfotos file, to reinstall without signing in again",
+  "importFullBackup": "Import full encrypted backup",
+  "importFullBackupDesc": "Restores a .wdfotos file with everything, including the Telegram session",
+  "backupPassword": "Backup password",
+  "backupWarning": "This file is equivalent to full access to your Telegram account and your clouds. Keep it like a password and do not share it.",
+  "backupFailed": "Backup failed (wrong password?)"
 }
