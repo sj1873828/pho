@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Una foto/vídeo subido a Telegram, tal como queda en la base de datos
@@ -28,6 +29,9 @@ class TelegramEntry {
     this.originalFileUniqueId,
     this.previewMessageId,
     this.previewFileId,
+    this.remoteName,
+    this.chatId,
+    this.chatTitle,
   });
 
   /// `<deviceId>:<localId>` — único por dispositivo y foto.
@@ -51,6 +55,11 @@ class TelegramEntry {
   final String? originalFileUniqueId;
   final int? previewMessageId;
   final String? previewFileId;
+  /// Nombre opaco con el que se subió a Telegram (sin pistas del
+  /// original) y destino elegido. El nombre real solo vive aquí.
+  final String? remoteName;
+  final int? chatId;
+  final String? chatTitle;
 
   /// Huella para «solo nuevas» entre dispositivos: misma foto subida
   /// desde otro teléfono tiene otro localId, pero mismo nombre, fecha
@@ -74,6 +83,9 @@ class TelegramEntry {
         'originalFileUniqueId': originalFileUniqueId,
         'previewMessageId': previewMessageId,
         'previewFileId': previewFileId,
+        'remoteName': remoteName,
+        'chatId': chatId,
+        'chatTitle': chatTitle,
       };
 
   factory TelegramEntry.fromJson(Map<String, dynamic> j) => TelegramEntry(
@@ -95,6 +107,9 @@ class TelegramEntry {
         previewMessageId:
             j['previewMessageId'] is int ? j['previewMessageId'] as int : null,
         previewFileId: j['previewFileId']?.toString(),
+        remoteName: j['remoteName']?.toString(),
+        chatId: j['chatId'] is int ? j['chatId'] as int : null,
+        chatTitle: j['chatTitle']?.toString(),
       );
 }
 
@@ -139,6 +154,10 @@ class TelegramDb {
 
   final List<TelegramEntry> entries = [];
   bool _loaded = false;
+  /// Sube cada vez que cambia el histórico: la pestaña Nube y el
+  /// histórico de ajustes se refrescan solos tras subir/importar,
+  /// sin necesidad de réplica WebDAV.
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   List<TelegramEntry> get sorted {
     final list = List<TelegramEntry>.of(entries);
@@ -192,6 +211,18 @@ class TelegramDb {
   Future<void> loadLocal() async {
     if (_loaded) return;
     _loaded = true;
+    await _readLocal();
+  }
+
+  /// Relee el JSON local desde disco (tras importar una copia).
+  Future<void> reloadLocal() async {
+    _loaded = true;
+    entries.clear();
+    await _readLocal();
+    revision.value++;
+  }
+
+  Future<void> _readLocal() async {
     try {
       final f = await _file();
       if (await f.exists()) {
@@ -212,6 +243,7 @@ class TelegramDb {
     await loadLocal();
     _merge([entry]);
     await saveLocal();
+    revision.value++;
   }
 
   /// URL del archivo JSON en el WebDAV del usuario. El campo de ajustes
@@ -252,6 +284,7 @@ class TelegramDb {
       if (r.statusCode == 200 && r.body.trim().isNotEmpty) {
         _merge(_parse(r.body));
         await saveLocal();
+        revision.value++;
         return true;
       }
     } catch (_) {}
