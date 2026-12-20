@@ -748,6 +748,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get telegramWaitPassword => "你的账户需要两步验证密码";
 
   @override
+  String get telegramDestination => "Telegram 上传目标";
+  @override
+  String get telegramSearchDestination => "搜索群组或频道";
+  @override
+  String get telegramSavedMessages => "收藏夹";
+  @override
+  String get telegramKindGroup => "群组";
+  @override
+  String get telegramKindChannel => "频道";
+  @override
+  String get telegramKindPrivate => "私聊";
+  @override
+  String get exportFullBackup => "导出完整加密备份";
+  @override
+  String get exportFullBackupDesc => "将全部设置、云、密钥、历史记录和 Telegram 会话保存在带密码加密的 .wdfotos 文件中，重装时无需重新登录";
+  @override
+  String get importFullBackup => "导入完整加密备份";
+  @override
+  String get importFullBackupDesc => "恢复 .wdfotos 文件中的全部内容，包括 Telegram 会话";
+  @override
+  String get backupPassword => "备份密码";
+  @override
+  String get backupWarning => "此文件等同于对你的 Telegram 账户和云的完全访问权限。请像密码一样保管，不要分享。";
+  @override
+  String get backupFailed => "备份失败（密码错误？）";
+
+  @override
   String get sectionsView => "分区";
 
 }
