@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:mime/mime.dart';
 import 'package:img_syncer/proto/img_syncer.pbgrpc.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/telegram_db.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,12 +24,13 @@ SettingModel settingModel = SettingModel();
 AssetModel assetModel = AssetModel();
 StateModel stateModel = StateModel();
 
-enum Drive { smb, webDav, nfs }
+enum Drive { smb, webDav, nfs, telegram }
 
 Map<Drive, String> driveName = {
   Drive.smb: 'SMB',
   Drive.webDav: 'WebDAV',
   Drive.nfs: 'NFS',
+  Drive.telegram: 'Telegram',
 };
 
 enum EncryptionType { none, aesCfb, aesGcm }
@@ -53,6 +55,11 @@ class SettingModel extends ChangeNotifier {
   String syncFilterType = 'all'; // all | photos | videos
   String syncFromDate = ''; // yyyy-MM-dd, vacío = sin límite
   String syncToDate = '';
+  String themeMode = 'claro'; // claro | oscuro | amoled (wd_theme)
+  int? accentColorValue; // seed_color; si está elegido gana al color dinámico
+  bool showEncryptedAlways = false; // wd_show_encrypted_always
+  bool onlyEncrypted = false; // wd_only_encrypted (área de cifrados)
+  bool showStorageTags = false; // wd_show_storage_tags
   bool get isTvMode => viewMode == 'tv';
   void notifySettingsChanged() => notifyListeners();
 
@@ -332,6 +339,18 @@ class AssetModel extends ChangeNotifier {
   }
 
   Future<void> refreshRemote(bool refreshSync) async {
+    if (WdFotosSettings.viewStorage?.isTelegram ?? false) {
+      // Visionado Telegram: la pestaña Nube muestra el histórico JSON,
+      // no se pide nada al servidor Go.
+      remoteAssets = [];
+      remoteHasMore = false;
+      remoteLastError = null;
+      notifyListeners();
+      if (refreshSync) {
+        await refreshUnsynchronizedPhotos();
+      }
+      return;
+    }
     logger.addLog("refresh remote");
     if (remoteGetting != null) {
       if (remoteGettingNeedBreak == true) {
@@ -569,6 +588,24 @@ Future<void> scanFile(String filePath) async {
 Future<void> refreshUnsynchronizedPhotos() async {
   // La comparación de sincronizados es contra la nube predeterminada.
   await WdFotosSettings.applyDefault();
+  if (WdFotosSettings.defaultStorage?.isTelegram ?? false) {
+    // Predeterminada Telegram: sincronizado = consta en el histórico
+    // JSON local (fusionado con la copia WebDAV si está configurada).
+    final db = TelegramDb.instance;
+    await db.loadLocal();
+    if (WdFotosSettings.telegramWebDavUrl.isNotEmpty) {
+      await db.mergeFromWebDav(
+        WdFotosSettings.telegramWebDavUrl,
+        WdFotosSettings.telegramWebDavUser,
+        WdFotosSettings.telegramWebDavPassword,
+      );
+    }
+    stateModel.setSyncedPhotos(db.localIds.toList());
+    await stateModel.saveSyncedIDs();
+    stateModel.updateLastRefreshUnsyncTime(DateTime.now());
+    stateModel.setRefreshingUnsynchronized(false);
+    return;
+  }
   if (assetModel.localGetting != null) {
     await assetModel.localGetting!.future;
   }

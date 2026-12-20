@@ -3,10 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:img_syncer/event_bus.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/secure_store.dart';
 import 'package:img_syncer/state_model.dart';
 
 /// Configuración de wdFotos: modo de visionado, columnas, notificaciones,
@@ -26,14 +28,22 @@ class CloudStorageConfig {
 
   final String id;
   String name;
-  String drive; // SMB | WebDAV | NFS
+  String drive; // SMB | WebDAV | NFS | Telegram
   Map<String, String> fields;
 
+  bool get isTelegram => drive == 'Telegram';
+
+  /// JSON persistido/exportado: SIN contraseñas. Viven en el almacén
+  /// seguro (SecureStore, clave por id) y solo están en memoria en
+  /// [fields] mientras la app corre.
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'drive': drive,
-        'fields': fields,
+        'fields': {
+          for (final e in fields.entries)
+            if (e.key != 'password') e.key: e.value,
+        },
       };
 
   factory CloudStorageConfig.fromJson(Map<String, dynamic> json) {
@@ -52,6 +62,10 @@ class CloudStorageConfig {
   }
 
   String get summary {
+    if (isTelegram) {
+      final topic = fields['topicId'] ?? '';
+      return topic.isEmpty ? 'Telegram' : 'Telegram · topic $topic';
+    }
     final addr = fields['url'] ?? fields['addr'] ?? '';
     final root = fields['root'] ?? fields['rootPath'] ?? '';
     if (root.isEmpty) return addr;
@@ -64,6 +78,31 @@ class WdFotosSettings {
   static String? defaultStorageId;
   static String? viewStorageId;
   static String? _appliedStorageId;
+
+  static const String telegramStorageId = 'telegram';
+
+  // --- Telegram (fase 5) ---
+  // No secreto (SharedPreferences): tema/hilo, cifrar por defecto y la
+  // URL/usuario del WebDAV donde se copia el JSON del histórico.
+  // Secreto (SecureStore/Keystore, solo en memoria aquí): token del bot,
+  // Chat ID y contraseña de ese WebDAV.
+  static String telegramTopicId = '';
+  static bool telegramEncryptByDefault = true;
+  static String telegramWebDavUrl = '';
+  static String telegramWebDavUser = '';
+  static String telegramToken = '';
+  static String telegramChatId = '';
+  static String telegramWebDavPassword = '';
+
+  static bool get telegramConfigured =>
+      telegramToken.isNotEmpty && telegramChatId.isNotEmpty;
+
+  static CloudStorageConfig? get telegramStorage {
+    for (final s in storages) {
+      if (s.id == telegramStorageId) return s;
+    }
+    return null;
+  }
 
   static CloudStorageConfig? get defaultStorage => _byId(defaultStorageId);
   static CloudStorageConfig? get viewStorage =>
@@ -93,6 +132,22 @@ class WdFotosSettings {
         prefs.getString('wd_sync_filter_type') ?? 'all';
     settingModel.syncFromDate = prefs.getString('wd_sync_from') ?? '';
     settingModel.syncToDate = prefs.getString('wd_sync_to') ?? '';
+    settingModel.localViewStyle =
+        prefs.getString('wd_view_style_local') ?? 'grid';
+    settingModel.cloudViewStyle =
+        prefs.getString('wd_view_style_cloud') ?? 'grid';
+    final theme = prefs.getString('wd_theme');
+    settingModel.themeMode =
+        (theme == 'oscuro' || theme == 'amoled') ? theme! : 'claro';
+    settingModel.accentColorValue = prefs.getInt('seed_color');
+    if (settingModel.accentColorValue != null) {
+      seedColor = Color(settingModel.accentColorValue!);
+    }
+    settingModel.showEncryptedAlways =
+        prefs.getBool('wd_show_encrypted_always') ?? false;
+    settingModel.onlyEncrypted = prefs.getBool('wd_only_encrypted') ?? false;
+    settingModel.showStorageTags =
+        prefs.getBool('wd_show_storage_tags') ?? false;
 
     final raw = prefs.getString('wd_storages_json');
     if (raw != null && raw.isNotEmpty) {
@@ -110,10 +165,115 @@ class WdFotosSettings {
       final migrated = _migrateLegacy(prefs);
       if (migrated != null) storages = [migrated];
     }
+    // Contraseñas de nubes: si el JSON antiguo las traía en claro se
+    // mueven al almacén seguro; si no, se leen de él a memoria. El
+    // _saveStorages de abajo reescribe el JSON ya sin contraseñas.
+    for (final s in storages) {
+      final plain = s.fields['password'] ?? '';
+      if (plain.isNotEmpty) {
+        await SecureStore.write(
+            SecureStore.storagePasswordKey(s.id), plain);
+      } else {
+        final stored =
+            await SecureStore.read(SecureStore.storagePasswordKey(s.id));
+        if (stored.isNotEmpty) s.fields['password'] = stored;
+      }
+    }
+    telegramTopicId = prefs.getString('wd_telegram_topic_id') ?? '';
+    telegramEncryptByDefault =
+        prefs.getBool('wd_telegram_encrypt') ?? true;
+    telegramWebDavUrl = prefs.getString('wd_telegram_webdav_url') ?? '';
+    telegramWebDavUser = prefs.getString('wd_telegram_webdav_user') ?? '';
+    telegramToken = await SecureStore.read(SecureStore.telegramToken);
+    telegramChatId = await SecureStore.read(SecureStore.telegramChatId);
+    telegramWebDavPassword =
+        await SecureStore.read(SecureStore.telegramWebDavPassword);
+    _ensureTelegramEntry();
+    final secureEncPw =
+        await SecureStore.read(SecureStore.encryptionPassword);
+    if (secureEncPw.isNotEmpty && settingModel.encryptionPassword.isEmpty) {
+      settingModel.setEncryptionPassword(secureEncPw);
+    }
     defaultStorageId = prefs.getString('wd_default_storage_id') ??
         (storages.isEmpty ? null : storages.first.id);
     viewStorageId = prefs.getString('wd_view_storage_id') ?? defaultStorageId;
+    if (!storages.any((s) => s.id == defaultStorageId)) {
+      defaultStorageId = storages.isEmpty ? null : storages.first.id;
+    }
+    if (!storages.any((s) => s.id == viewStorageId)) {
+      viewStorageId = defaultStorageId;
+    }
     await _saveStorages(prefs);
+    settingModel.notifySettingsChanged();
+  }
+
+  /// Telegram aparece como un almacenamiento más en la lista en cuanto
+  /// hay token y Chat ID; puede ser predeterminada y/o de visionado
+  /// (el visionado muestra el histórico del JSON, no el servidor Go).
+  static void _ensureTelegramEntry() {
+    final existing = telegramStorage;
+    if (!telegramConfigured) {
+      if (existing != null) storages.remove(existing);
+      return;
+    }
+    final fields = <String, String>{
+      'topicId': telegramTopicId,
+      'encrypt': telegramEncryptByDefault.toString(),
+      'webdavUrl': telegramWebDavUrl,
+      'webdavUser': telegramWebDavUser,
+    };
+    if (existing == null) {
+      storages.add(CloudStorageConfig(
+        id: telegramStorageId,
+        name: 'Telegram',
+        drive: 'Telegram',
+        fields: fields,
+      ));
+    } else {
+      existing.fields = fields;
+    }
+  }
+
+  static Future<void> saveTelegramConfig({
+    required String token,
+    required String chatId,
+    required String topicId,
+    required bool encryptByDefault,
+    required String webDavUrl,
+    required String webDavUser,
+    required String webDavPassword,
+  }) async {
+    telegramToken = token.trim();
+    telegramChatId = chatId.trim();
+    telegramTopicId = topicId.trim();
+    telegramEncryptByDefault = encryptByDefault;
+    telegramWebDavUrl = webDavUrl.trim();
+    telegramWebDavUser = webDavUser.trim();
+    telegramWebDavPassword = webDavPassword;
+    await SecureStore.write(SecureStore.telegramToken, telegramToken);
+    await SecureStore.write(SecureStore.telegramChatId, telegramChatId);
+    await SecureStore.write(
+        SecureStore.telegramWebDavPassword, telegramWebDavPassword);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('wd_telegram_topic_id', telegramTopicId);
+    await prefs.setBool('wd_telegram_encrypt', telegramEncryptByDefault);
+    await prefs.setString('wd_telegram_webdav_url', telegramWebDavUrl);
+    await prefs.setString('wd_telegram_webdav_user', telegramWebDavUser);
+    _ensureTelegramEntry();
+    if (telegramConfigured) {
+      defaultStorageId ??= telegramStorageId;
+      viewStorageId ??= telegramStorageId;
+      settingModel.setRemoteStorageSetted(true);
+    } else {
+      if (defaultStorageId == telegramStorageId) {
+        defaultStorageId = storages.isEmpty ? null : storages.first.id;
+      }
+      if (viewStorageId == telegramStorageId) {
+        viewStorageId = defaultStorageId;
+      }
+    }
+    await _saveStorages(prefs);
+    settingModel.notifySettingsChanged();
   }
 
   static CloudStorageConfig? _migrateLegacy(SharedPreferences prefs) {
@@ -162,6 +322,12 @@ class WdFotosSettings {
 
   static Future<void> _saveStorages([SharedPreferences? p]) async {
     final prefs = p ?? await SharedPreferences.getInstance();
+    for (final s in storages) {
+      final pw = s.fields['password'];
+      if (pw != null) {
+        await SecureStore.write(SecureStore.storagePasswordKey(s.id), pw);
+      }
+    }
     await prefs.setString(
         'wd_storages_json', jsonEncode(storages.map((s) => s.toJson()).toList()));
     if (defaultStorageId != null) {
@@ -190,6 +356,16 @@ class WdFotosSettings {
 
   static Future<void> deleteStorage(String id) async {
     storages.removeWhere((s) => s.id == id);
+    await SecureStore.delete(SecureStore.storagePasswordKey(id));
+    if (id == telegramStorageId) {
+      // Borrar Telegram de la lista borra también sus secretos.
+      telegramToken = '';
+      telegramChatId = '';
+      telegramWebDavPassword = '';
+      await SecureStore.delete(SecureStore.telegramToken);
+      await SecureStore.delete(SecureStore.telegramChatId);
+      await SecureStore.delete(SecureStore.telegramWebDavPassword);
+    }
     if (defaultStorageId == id) {
       defaultStorageId = storages.isEmpty ? null : storages.first.id;
     }
@@ -216,6 +392,13 @@ class WdFotosSettings {
       {bool force = false}) async {
     if (config == null) return;
     if (!force && _appliedStorageId == config.id) return;
+    if (config.isTelegram) {
+      // Telegram no pasa por el servidor Go: no se toca el drive activo
+      // (la última nube Go sigue aplicada para cuando se vuelva a ella).
+      _appliedStorageId = config.id;
+      settingModel.setRemoteStorageSetted(telegramConfigured);
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('drive', config.drive);
     final f = config.fields;
@@ -316,7 +499,50 @@ class WdFotosSettings {
     await prefs.setBool('enable_encrypt', enabled);
     await prefs.setInt('encryption_type',
         (enabled ? EncryptionType.aesGcm : EncryptionType.none).index);
+    // Copia en el almacén seguro; la de prefs la sigue leyendo el
+    // servidor Go local para cifrar antes de subir a las nubes.
+    await SecureStore.write(SecureStore.encryptionPassword, password);
     await prefs.setString('encryption_password', password);
+    settingModel.notifySettingsChanged();
+  }
+
+  /// Tema claro / oscuro / AMOLED (negro puro), persistido en wd_theme.
+  static Future<void> setThemeMode(String mode) async {
+    settingModel.themeMode = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('wd_theme', mode);
+    settingModel.notifySettingsChanged();
+  }
+
+  /// Color de acento elegido por el usuario: gana al color dinámico.
+  static Future<void> setAccentColor(Color color) async {
+    final value = color.toARGB32();
+    settingModel.accentColorValue = value;
+    seedColor = color;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('seed_color', value);
+    settingModel.notifySettingsChanged();
+  }
+
+  /// Si es false, los cifrados solo se ven en el área «Solo cifrados».
+  static Future<void> setShowEncryptedAlways(bool enabled) async {
+    settingModel.showEncryptedAlways = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('wd_show_encrypted_always', enabled);
+    settingModel.notifySettingsChanged();
+  }
+
+  static Future<void> setOnlyEncrypted(bool enabled) async {
+    settingModel.onlyEncrypted = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('wd_only_encrypted', enabled);
+    settingModel.notifySettingsChanged();
+  }
+
+  static Future<void> setShowStorageTags(bool enabled) async {
+    settingModel.showStorageTags = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('wd_show_storage_tags', enabled);
     settingModel.notifySettingsChanged();
   }
 
@@ -327,14 +553,16 @@ class WdFotosSettings {
     settingModel.notifySettingsChanged();
   }
 
-  /// Exporta toda la configuración a un JSON elegido por el usuario.
-  /// Incluye contraseñas de los almacenamientos: guardar en lugar seguro.
+  /// Exporta la configuración a un JSON elegido por el usuario.
+  /// SIN secretos: ni contraseñas de nubes, ni token/Chat ID de
+  /// Telegram, ni contraseña de cifrado (viven en el Keystore y no
+  /// salen del dispositivo; al importar en otro hay que reescribirlos).
   static Future<bool> exportConfig() async {
     final prefs = await SharedPreferences.getInstance();
     final data = <String, dynamic>{
       'app': 'wdFotos',
       'configVersion': 1,
-      'appVersion': '1.0.0',
+      'appVersion': '1.0.1',
       'viewMode': settingModel.viewMode,
       'localColumns': settingModel.localColumns,
       'cloudColumns': settingModel.cloudColumns,
@@ -351,8 +579,15 @@ class WdFotosSettings {
       'storages': storages.map((s) => s.toJson()).toList(),
       'enableEncrypt': prefs.getBool('enable_encrypt') ?? false,
       'encryptionType': prefs.getInt('encryption_type') ?? 0,
-      'encryptionPassword': prefs.getString('encryption_password') ?? '',
+      'telegramTopicId': telegramTopicId,
+      'telegramEncryptByDefault': telegramEncryptByDefault,
+      'telegramWebDavUrl': telegramWebDavUrl,
+      'telegramWebDavUser': telegramWebDavUser,
       'seedColor': prefs.getInt('seed_color'),
+      'themeMode': settingModel.themeMode,
+      'showEncryptedAlways': settingModel.showEncryptedAlways,
+      'onlyEncrypted': settingModel.onlyEncrypted,
+      'showStorageTags': settingModel.showStorageTags,
       'backgroundSyncEnabled': prefs.getBool('backgroundSyncEnabled'),
       'backgroundSyncInterval': prefs.getInt('backgroundSyncInterval'),
       'backgroundSyncWifiOnly': prefs.getBool('backgroundSyncWifiOnly'),
@@ -432,10 +667,53 @@ class WdFotosSettings {
     if (data['encryptionType'] is int) {
       await prefs.setInt('encryption_type', data['encryptionType'] as int);
     }
-    await prefs.setString(
-        'encryption_password', data['encryptionPassword']?.toString() ?? '');
+    // Exportaciones antiguas traían la contraseña de cifrado; las
+    // nuevas no. Si viene, se acepta y pasa también al almacén seguro.
+    if (data['encryptionPassword'] != null) {
+      final pw = data['encryptionPassword'].toString();
+      await prefs.setString('encryption_password', pw);
+      await SecureStore.write(SecureStore.encryptionPassword, pw);
+    }
+    if (data['telegramTopicId'] != null) {
+      await prefs.setString(
+          'wd_telegram_topic_id', data['telegramTopicId'].toString());
+    }
+    if (data['telegramEncryptByDefault'] is bool) {
+      await prefs.setBool('wd_telegram_encrypt',
+          data['telegramEncryptByDefault'] as bool);
+    }
+    if (data['telegramWebDavUrl'] != null) {
+      await prefs.setString(
+          'wd_telegram_webdav_url', data['telegramWebDavUrl'].toString());
+    }
+    if (data['telegramWebDavUser'] != null) {
+      await prefs.setString(
+          'wd_telegram_webdav_user', data['telegramWebDavUser'].toString());
+    }
     if (data['seedColor'] is int) {
       await prefs.setInt('seed_color', data['seedColor'] as int);
+    }
+    if (data['themeMode'] != null) {
+      await prefs.setString('wd_theme', data['themeMode'].toString());
+    }
+    if (data['showEncryptedAlways'] is bool) {
+      await prefs.setBool(
+          'wd_show_encrypted_always', data['showEncryptedAlways'] as bool);
+    }
+    if (data['onlyEncrypted'] is bool) {
+      await prefs.setBool('wd_only_encrypted', data['onlyEncrypted'] as bool);
+    }
+    if (data['showStorageTags'] is bool) {
+      await prefs.setBool(
+          'wd_show_storage_tags', data['showStorageTags'] as bool);
+    }
+    if (data['localViewStyle'] != null) {
+      await prefs.setString(
+          'wd_view_style_local', data['localViewStyle'].toString());
+    }
+    if (data['cloudViewStyle'] != null) {
+      await prefs.setString(
+          'wd_view_style_cloud', data['cloudViewStyle'].toString());
     }
     if (data['backgroundSyncEnabled'] is bool) {
       await prefs.setBool(

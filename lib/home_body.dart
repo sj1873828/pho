@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:img_syncer/asset.dart';
@@ -8,6 +7,7 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/l10n/app_localizations.dart';
 import 'package:img_syncer/settings_route.dart';
 import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/util.dart';
 import 'package:img_syncer/wdfotos_data.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
@@ -25,11 +25,13 @@ class _HomeBodyState extends State<HomeBody> {
   void initState() {
     super.initState();
     WdFotosData.instance.addListener(_refresh);
+    settingModel.addListener(_refresh);
   }
 
   @override
   void dispose() {
     WdFotosData.instance.removeListener(_refresh);
+    settingModel.removeListener(_refresh);
     super.dispose();
   }
 
@@ -204,7 +206,11 @@ class _HomeBodyState extends State<HomeBody> {
     final locale = Localizations.localeOf(context).languageCode;
     return Consumer<AssetModel>(
       builder: (context, model, _) {
-        final all = model.localAssets;
+        final all = model.localAssets
+            .where((a) => settingModel.onlyEncrypted
+                ? a.isEncrypted
+                : settingModel.showEncryptedAlways || !a.isEncrypted)
+            .toList();
         final now = DateTime.now();
         bool sameDay(DateTime d, DateTime o) =>
             d.year == o.year && d.month == o.month && d.day == o.day;
@@ -227,12 +233,21 @@ class _HomeBodyState extends State<HomeBody> {
         final style = settingModel.localViewStyle;
         return Scaffold(
           appBar: AppBar(
+            toolbarHeight: 70,
             title: Row(
               children: [
-                const WdFotosIcon(size: 32),
-                const SizedBox(width: 8),
-                Text(l10n.home,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Container(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: const WdFotosIcon(size: 40),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'wdFotos',
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineLarge!
+                      .copyWith(fontFamily: 'Sriracha-Regular'),
+                ),
               ],
             ),
             actions: [
@@ -279,7 +294,7 @@ class _HomeBodyState extends State<HomeBody> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  DateFormat('EEEE, d MMMM', locale).format(now),
+                  wdFullDate(now, locale),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color:
                           Theme.of(context).colorScheme.onSurfaceVariant),
