@@ -840,4 +840,7 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get cloudSourceTelegram => "Telegram";
 
+  @override
+  String get telegramNoHistoryHint => "这里只会显示你通过本应用上传到 Telegram 的照片和视频，并附带缩略图。";
+
 }
