@@ -2,6 +2,8 @@
 >
 > — Ángel
 >
+> **wdFotos 1.0.6:** la previsualización de Telegram en Nube regenera las miniaturas que falten desde la vista previa subida y el índice se relee siempre; fuera el mensaje en chino al abrir; la barra de acciones de selección ya no se queda fija sobre las pestañas; y botón «Swipe para borrar» también al elegir carpeta local en Sincronizar, a la izquierda de «Elegir».
+>
 > **wdFotos 1.0.5:** Nube muestra lo subido a Telegram con selector de fuente (nube actual / Telegram) e índice local JSON con miniaturas; tocar una entrada descarga y abre el original (vídeo tras descarga completa, descifrando si va cifrado); botón para subir el índice a WebDAV; selector de destino con «50 últimos canales, grupos y usuarios utilizados» y opción de ver todos; subidas sin ningún texto; y modo «Swipe para borrar» en Inicio, Local, Nube y álbumes (izquierda borra, derecha guarda, confirmación final antes de borrar).
 >
 > **wdFotos 1.0.4:** destino de subida de Telegram elegible entre grupos y canales con buscador; nombres opacos en Telegram (`<aleatorio>.bin`, sin nombre original, extensión real ni pie con pistas; la correspondencia vive solo en el histórico local/WebDAV y descifrar fuera sigue siendo el formato WDF1); la pestaña Nube muestra el histórico local de Telegram sin necesidad de réplica WebDAV; y copia completa cifrada `.wdfotos` (ajustes, nubes, secretos, histórico y sesión de Telegram) protegida con contraseña para reinstalar sin volver a iniciar sesión. Ese archivo equivale a acceso total a la cuenta: guardarlo como una contraseña.
