@@ -254,5 +254,20 @@
   "telegramDone": "Telegram: subidas / omitidas / errores",
   "telegramEncrypted": "Cifrado",
   "telegramPlain": "En claro",
-  "telegramRefreshHistory": "Actualizar histórico desde WebDAV"
+  "telegramRefreshHistory": "Actualizar histórico desde WebDAV",
+  "telegramClientTitle": "Cuenta de Telegram (cliente, hasta 2 GB)",
+  "telegramClientDesc": "Entra con tu teléfono y el código de Telegram, como en la app oficial. Sube hasta 2 GB por archivo, sin el límite de 50 MB del bot. Crea tu api_id y api_hash en my.telegram.org; se guardan solo en este dispositivo",
+  "telegramApiId": "api_id",
+  "telegramApiHash": "api_hash",
+  "telegramPhone": "Teléfono (con prefijo, p. ej. +34…)",
+  "telegramConnect": "Conectar cuenta",
+  "telegramCode": "Código de Telegram",
+  "telegramSendCode": "Enviar código",
+  "telegramPassword2fa": "Contraseña en dos pasos",
+  "telegramLogout": "Cerrar sesión de la cuenta",
+  "telegramSessionReady": "Sesión iniciada: se subirá con tu cuenta (hasta 2 GB)",
+  "telegramSessionClosed": "Sin sesión de cuenta: se subirá con el bot (50 MB)",
+  "telegramWaitCode": "Telegram te ha enviado un código: escríbelo aquí",
+  "telegramWaitPassword": "Tu cuenta pide la contraseña en dos pasos",
+  "sectionsView": "Secciones"
 }
