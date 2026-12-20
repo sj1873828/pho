@@ -1,0 +1,451 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import 'package:img_syncer/asset.dart';
+import 'package:img_syncer/gallery_viewer_route.dart';
+import 'package:img_syncer/global.dart';
+import 'package:img_syncer/l10n/app_localizations.dart';
+import 'package:img_syncer/settings_route.dart';
+import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/wdfotos_data.dart';
+import 'package:img_syncer/wdfotos_icon.dart';
+import 'package:img_syncer/wdfotos_settings.dart';
+
+/// Pestaña Inicio estilo iOS Collections/Home: Recuerdos, Ancladas,
+/// Álbumes, Hoy, Esta semana y Reciente.
+class HomeBody extends StatefulWidget {
+  const HomeBody({super.key});
+  @override
+  State<HomeBody> createState() => _HomeBodyState();
+}
+
+class _HomeBodyState extends State<HomeBody> {
+  @override
+  void initState() {
+    super.initState();
+    WdFotosData.instance.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    WdFotosData.instance.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  void _openViewer(List<Asset> assets, int index) {
+    final all = assetModel.localAssets;
+    final origin = all.indexOf(assets[index]);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GalleryViewerRoute(
+          useLocal: true,
+          originIndex: origin < 0 ? 0 : origin,
+        ),
+      ),
+    );
+  }
+
+  Widget _thumb(Asset a, double size, {VoidCallback? onTap}) {
+    if (!a.loadThumbnailFinished()) {
+      a.thumbnailDataAsync().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: () => _photoMenu(a),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: a.loadThumbnailFinished()
+              ? Image(image: a.thumbnailProvider(), fit: BoxFit.cover)
+              : Container(color: Theme.of(context).colorScheme.surfaceContainerHighest),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _photoMenu(Asset a) async {
+    final l10n = AppLocalizations.of(context)!;
+    final data = WdFotosData.instance;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(data.isPinned(a)
+                  ? Icons.push_pin
+                  : Icons.push_pin_outlined),
+              title: Text(data.isPinned(a) ? l10n.unpin : l10n.pin),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await data.togglePin(a);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_album_outlined),
+              title: Text(l10n.addToAlbum),
+              onTap: () {
+                Navigator.pop(ctx);
+                _chooseAlbum(a);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseAlbum(Asset a) async {
+    final l10n = AppLocalizations.of(context)!;
+    final data = WdFotosData.instance;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final album in data.albums)
+              ListTile(
+                leading: const Icon(Icons.photo_album_outlined),
+                title: Text(album.name),
+                trailing: album.items.contains(WdFotosData.keyOf(a))
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await data.toggleInAlbum(album, a);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: Text(l10n.newAlbum),
+              onTap: () {
+                Navigator.pop(ctx);
+                _createAlbum();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createAlbum() async {
+    final l10n = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.newAlbum),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(labelText: l10n.albumName),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(l10n.create)),
+        ],
+      ),
+    );
+    if (name != null && name.trim().isNotEmpty) {
+      await WdFotosData.instance.createAlbum(name);
+    }
+  }
+
+  Widget _section(String title, List<Asset> assets, {double size = 110}) {
+    if (assets.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+          child: Text(title,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+        ),
+        SizedBox(
+          height: size,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: assets.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) =>
+                _thumb(assets[i], size, onTap: () => _openViewer(assets, i)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).languageCode;
+    return Consumer<AssetModel>(
+      builder: (context, model, _) {
+        final all = model.localAssets;
+        final now = DateTime.now();
+        bool sameDay(DateTime d, DateTime o) =>
+            d.year == o.year && d.month == o.month && d.day == o.day;
+        final today = all.where((a) => sameDay(a.dateCreated(), now)).toList();
+        final week = all
+            .where((a) => a.dateCreated().isAfter(now.subtract(const Duration(days: 7))))
+            .take(30)
+            .toList();
+        final recent = all.take(30).toList();
+        final memories = all
+            .where((a) {
+              final d = a.dateCreated();
+              return d.year < now.year && d.month == now.month;
+            })
+            .take(30)
+            .toList();
+        final data = WdFotosData.instance;
+        final pinned =
+            all.where((a) => data.isPinned(a)).toList();
+        final style = settingModel.localViewStyle;
+        return Scaffold(
+          appBar: AppBar(
+            title: Row(
+              children: [
+                const WdFotosIcon(size: 32),
+                const SizedBox(width: 8),
+                Text(l10n.home,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: l10n.calendarView,
+                icon: Icon(style == 'calendar'
+                    ? Icons.calendar_month
+                    : style == 'mosaic'
+                        ? Icons.dashboard_customize_outlined
+                        : Icons.grid_view_outlined),
+                onPressed: () async {
+                  final next = style == 'grid'
+                      ? 'mosaic'
+                      : style == 'mosaic'
+                          ? 'calendar'
+                          : 'grid';
+                  await WdFotosSettings.setViewStyle(true, next);
+                  setState(() {});
+                },
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (v) {
+                  if (v == 'settings') {
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const SettingsRoute()));
+                  } else if (v == 'album') {
+                    _createAlbum();
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'album', child: Text(l10n.newAlbum)),
+                  PopupMenuItem(
+                      value: 'settings', child: Text(l10n.settings)),
+                ],
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.only(bottom: 110),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  DateFormat('EEEE, d MMMM', locale).format(now),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color:
+                          Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+              ),
+              _section(l10n.memories, memories, size: 150),
+              if (pinned.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.pinned,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Text(l10n.noPinned),
+                    ],
+                  ),
+                )
+              else
+                _section(l10n.pinned, pinned),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(l10n.albums,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+                    IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        onPressed: _createAlbum),
+                  ],
+                ),
+              ),
+              if (data.albums.isNotEmpty)
+                SizedBox(
+                  height: 150,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: data.albums.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (_, i) {
+                      final album = data.albums[i];
+                      final items = all
+                          .where((a) =>
+                              album.items.contains(WdFotosData.keyOf(a)))
+                          .toList();
+                      return GestureDetector(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AlbumRoute(
+                                album: album, assets: items),
+                          ),
+                        ),
+                        onLongPress: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(l10n.deleteAlbum),
+                              content: Text(album.name),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(ctx, false),
+                                    child: Text(MaterialLocalizations.of(ctx)
+                                        .cancelButtonLabel)),
+                                FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(ctx, true),
+                                    child: Text(l10n.delete)),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            await WdFotosData.instance.deleteAlbum(album);
+                          }
+                        },
+                        child: SizedBox(
+                          width: 120,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (items.isNotEmpty)
+                                _thumb(items.first, 110)
+                              else
+                                Container(
+                                  width: 110,
+                                  height: 110,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: const Icon(
+                                      Icons.photo_album_outlined,
+                                      size: 36),
+                                ),
+                              const SizedBox(height: 4),
+                              Text(album.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              Text('${items.length} ${l10n.photosCount}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              _section(l10n.today, today),
+              _section(l10n.thisWeek, week),
+              _section(l10n.recent, recent),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class AlbumRoute extends StatelessWidget {
+  const AlbumRoute({super.key, required this.album, required this.assets});
+  final WdAlbum album;
+  final List<Asset> assets;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(album.name)),
+      body: GridView.builder(
+        padding: const EdgeInsets.all(8),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+        ),
+        itemCount: assets.length,
+        itemBuilder: (_, i) {
+          final a = assets[i];
+          if (!a.loadThumbnailFinished()) a.thumbnailDataAsync();
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: a.loadThumbnailFinished()
+                ? Image(image: a.thumbnailProvider(), fit: BoxFit.cover)
+                : Container(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest),
+          );
+        },
+      ),
+    );
+  }
+}

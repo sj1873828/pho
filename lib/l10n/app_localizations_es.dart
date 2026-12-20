@@ -532,4 +532,61 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get mosaicView => 'Mosaico';
 
+  @override
+  String get home => 'Inicio';
+
+  @override
+  String get memories => 'Recuerdos';
+
+  @override
+  String get pinned => 'Ancladas';
+
+  @override
+  String get albums => 'Álbumes';
+
+  @override
+  String get today => 'Hoy';
+
+  @override
+  String get thisWeek => 'Esta semana';
+
+  @override
+  String get recent => 'Reciente';
+
+  @override
+  String get calendarView => 'Calendario';
+
+  @override
+  String get pin => 'Anclar';
+
+  @override
+  String get unpin => 'Desanclar';
+
+  @override
+  String get encryptPhoto => 'Cifrar';
+
+  @override
+  String get select => 'Seleccionar';
+
+  @override
+  String get newAlbum => 'Nuevo álbum';
+
+  @override
+  String get albumName => 'Nombre del álbum';
+
+  @override
+  String get create => 'Crear';
+
+  @override
+  String get addToAlbum => 'Añadir a álbum';
+
+  @override
+  String get deleteAlbum => 'Eliminar álbum';
+
+  @override
+  String get noPinned => 'Sin fotos ancladas. Mantén pulsada una foto y elige Anclar.';
+
+  @override
+  String get photosCount => 'fotos';
+
 }

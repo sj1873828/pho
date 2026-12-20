@@ -547,4 +547,61 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mosaicView => 'Mosaic';
 
+  @override
+  String get home => 'Home';
+
+  @override
+  String get memories => 'Memories';
+
+  @override
+  String get pinned => 'Pinned';
+
+  @override
+  String get albums => 'Albums';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
+  String get recent => 'Recent';
+
+  @override
+  String get calendarView => 'Calendar';
+
+  @override
+  String get pin => 'Pin';
+
+  @override
+  String get unpin => 'Unpin';
+
+  @override
+  String get encryptPhoto => 'Encrypt';
+
+  @override
+  String get select => 'Select';
+
+  @override
+  String get newAlbum => 'New album';
+
+  @override
+  String get albumName => 'Album name';
+
+  @override
+  String get create => 'Create';
+
+  @override
+  String get addToAlbum => 'Add to album';
+
+  @override
+  String get deleteAlbum => 'Delete album';
+
+  @override
+  String get noPinned => 'No pinned photos. Long-press a photo and choose Pin.';
+
+  @override
+  String get photosCount => 'photos';
+
 }

@@ -313,6 +313,7 @@ class SettingsRouteState extends State<SettingsRoute> {
         segments: [
           ButtonSegment(value: 'grid', label: Text(l10n.gridView)),
           ButtonSegment(value: 'mosaic', label: Text(l10n.mosaicView)),
+          ButtonSegment(value: 'calendar', label: Text(l10n.calendarView)),
         ],
         selected: {style},
         onSelectionChanged: (v) =>

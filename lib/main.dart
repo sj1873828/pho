@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'gallery_body.dart';
+import 'home_body.dart';
 import 'sync_body.dart';
 import 'package:adaptive_theme/adaptive_theme.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -260,6 +261,43 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     });
   }
 
+  Widget _navItem(
+      int index, IconData icon, IconData selectedIcon, String label) {
+    final selected = _selectedIndex == index;
+    final colorScheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(28),
+      onTap: () => _onItemTapped(index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? colorScheme.primaryContainer
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(selected ? selectedIcon : icon,
+                color: selected
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant),
+            Text(label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  color: selected
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     initI18n(context);
@@ -291,6 +329,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
                     child: IndexedStack(
                       index: _selectedIndex,
                       children: [
+                        const HomeBody(),
                         GalleryBody(
                           useLocal: true,
                         ),
@@ -309,27 +348,37 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
               ),
               bottomNavigationBar: model.isSelectionMode
                   ? null
-                  : NavigationBar(
-                      height: settingModel.isTvMode ? 96 : null,
-                      onDestinationSelected: _onItemTapped,
-                      selectedIndex: _selectedIndex,
-                      destinations: <Widget>[
-                        NavigationDestination(
-                          icon: const Icon(Icons.phone_android_outlined),
-                          selectedIcon: const Icon(Icons.phone_android),
-                          label: l10n.local,
+                  : SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 0, 28, 12),
+                        child: Container(
+                          height: settingModel.isTvMode ? 84 : 64,
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(32),
+                            boxShadow: const [
+                              BoxShadow(
+                                  blurRadius: 18,
+                                  color: Colors.black26,
+                                  offset: Offset(0, 6)),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _navItem(0, Icons.home_outlined, Icons.home,
+                                  l10n.home),
+                              _navItem(1, Icons.phone_android_outlined,
+                                  Icons.phone_android, l10n.local),
+                              _navItem(2, Icons.cloud_outlined, Icons.cloud,
+                                  l10n.cloud),
+                              _navItem(3, Icons.cloud_sync_outlined,
+                                  Icons.cloud_sync, l10n.sync),
+                            ],
+                          ),
                         ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.cloud_outlined),
-                          selectedIcon: const Icon(Icons.cloud),
-                          label: l10n.cloud,
-                        ),
-                        NavigationDestination(
-                          icon: const Icon(Icons.cloud_sync_outlined),
-                          selectedIcon: const Icon(Icons.cloud_sync),
-                          label: l10n.sync,
-                        ),
-                      ],
+                      ),
                     ),
             ),
           )

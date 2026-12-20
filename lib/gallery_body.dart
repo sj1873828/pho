@@ -24,6 +24,7 @@ import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
 import 'package:img_syncer/wdfotos_icon.dart';
+import 'package:img_syncer/wdfotos_data.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -489,6 +490,34 @@ class GalleryBodyState extends State<GalleryBody>
             children: [],
           ),
           actions: [
+            IconButton(
+              tooltip: l10n.calendarView,
+              icon: Icon(
+                (widget.useLocal
+                            ? settingModel.localViewStyle
+                            : settingModel.cloudViewStyle) ==
+                        'calendar'
+                    ? Icons.calendar_month
+                    : (widget.useLocal
+                                ? settingModel.localViewStyle
+                                : settingModel.cloudViewStyle) ==
+                            'mosaic'
+                        ? Icons.dashboard_customize_outlined
+                        : Icons.grid_view_outlined,
+              ),
+              onPressed: () async {
+                final current = widget.useLocal
+                    ? settingModel.localViewStyle
+                    : settingModel.cloudViewStyle;
+                final next = current == 'grid'
+                    ? 'mosaic'
+                    : current == 'mosaic'
+                        ? 'calendar'
+                        : 'grid';
+                await WdFotosSettings.setViewStyle(widget.useLocal, next);
+                if (mounted) setState(() {});
+              },
+            ),
             MenuAnchor(
               builder: (BuildContext context, MenuController controller,
                   Widget? child) {
@@ -953,7 +982,298 @@ class GalleryBodyState extends State<GalleryBody>
     );
   }
 
+  Future<void> _photoMenu(int i) async {
+    final all = widget.useLocal ? assetModel.localAssets : assetModel.remoteAssets;
+    if (i < 0 || i >= all.length) return;
+    final asset = all[i];
+    final data = WdFotosData.instance;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.check_circle_outline),
+              title: Text(l10n.select),
+              onTap: () {
+                Navigator.pop(ctx);
+                toggleSelection(i);
+              },
+            ),
+            ListTile(
+              leading: Icon(data.isPinned(asset)
+                  ? Icons.push_pin
+                  : Icons.push_pin_outlined),
+              title: Text(data.isPinned(asset) ? l10n.unpin : l10n.pin),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await data.togglePin(asset);
+                if (mounted) setState(() {});
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_album_outlined),
+              title: Text(l10n.addToAlbum),
+              onTap: () {
+                Navigator.pop(ctx);
+                _chooseAlbum(asset);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(l10n.encryptPhoto),
+              onTap: () async {
+                Navigator.pop(ctx);
+                if (!settingModel.enableEncrypt) {
+                  await WdFotosSettings.setEncryption(
+                      true, settingModel.encryptionPassword);
+                }
+                if (widget.useLocal) {
+                  toggleSelection(i);
+                  uploadSelected();
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: Text(l10n.share),
+              onTap: () {
+                Navigator.pop(ctx);
+                _selectedIndices[i] = true;
+                _shareAsset();
+                _selectedIndices.remove(i);
+              },
+            ),
+            if (widget.useLocal)
+              ListTile(
+                leading: const Icon(Icons.cloud_upload_outlined),
+                title: Text(l10n.upload),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  toggleSelection(i);
+                  uploadSelected();
+                },
+              ),
+            if (!widget.useLocal)
+              ListTile(
+                leading: const Icon(Icons.cloud_download_outlined),
+                title: Text(l10n.download),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  toggleSelection(i);
+                  downloadSelected();
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(l10n.delete),
+              onTap: () {
+                Navigator.pop(ctx);
+                _selectedIndices[i] = true;
+                _showDeleteDialog(context);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseAlbum(Asset asset) async {
+    final data = WdFotosData.instance;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final album in data.albums)
+              ListTile(
+                leading: const Icon(Icons.photo_album_outlined),
+                title: Text(album.name),
+                trailing: album.items.contains(WdFotosData.keyOf(asset))
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await data.toggleInAlbum(album, asset);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: Text(l10n.newAlbum),
+              onTap: () async {
+                Navigator.pop(ctx);
+                final controller = TextEditingController();
+                final name = await showDialog<String>(
+                  context: context,
+                  builder: (dctx) => AlertDialog(
+                    title: Text(l10n.newAlbum),
+                    content: TextField(
+                      controller: controller,
+                      autofocus: true,
+                      decoration:
+                          InputDecoration(labelText: l10n.albumName),
+                    ),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(dctx),
+                          child: Text(MaterialLocalizations.of(dctx)
+                              .cancelButtonLabel)),
+                      FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(dctx, controller.text),
+                          child: Text(l10n.create)),
+                    ],
+                  ),
+                );
+                if (name != null && name.trim().isNotEmpty) {
+                  await data.createAlbum(name);
+                  await data.toggleInAlbum(data.albums.last, asset);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _calendarBuilder(BuildContext context, AssetModel model) {
+    final localeCode = Localizations.localeOf(context).languageCode;
+    final all = widget.useLocal ? model.localAssets : model.remoteAssets;
+    final byMonth = <String, Map<int, List<int>>>{};
+    final monthDates = <String, DateTime>{};
+    for (int i = 0; i < all.length; i++) {
+      final d = all[i].dateCreated();
+      final mk = '${d.year}-${d.month}';
+      monthDates[mk] = DateTime(d.year, d.month);
+      byMonth.putIfAbsent(mk, () => {}).putIfAbsent(d.day, () => []).add(i);
+    }
+    final months = monthDates.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final width = MediaQuery.of(context).size.width;
+    final cell = (width - 32 - 6 * 4) / 7;
+    return SliverList.list(
+      children: [
+        for (final entry in months) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            child: Text(
+              DateFormat('MMMM yyyy', localeCode).format(entry.value),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (int day = 1;
+                    day <=
+                        DateTime(entry.value.year, entry.value.month + 1, 0)
+                            .day;
+                    day++)
+                  _calendarCell(context, all, byMonth[entry.key]?[day],
+                      day, cell, entry.value),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 110),
+      ],
+    );
+  }
+
+  Widget _calendarCell(BuildContext context, List<Asset> all,
+      List<int>? indices, int day, double cell, DateTime month) {
+    final has = indices != null && indices.isNotEmpty;
+    Asset? first;
+    if (has) {
+      first = all[indices.first];
+      if (!first.loadThumbnailFinished()) {
+        first.thumbnailDataAsync().then((_) {
+          if (mounted) setState(() {});
+        });
+      }
+    }
+    return GestureDetector(
+      onTap: has
+          ? () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => _DayPhotosRoute(
+                    title: DateFormat(
+                            'EEEE, d MMMM yyyy',
+                            Localizations.localeOf(context).languageCode)
+                        .format(DateTime(month.year, month.month, day)),
+                    indices: indices,
+                    useLocal: widget.useLocal,
+                  ),
+                ),
+              )
+          : null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: cell,
+          height: cell * 1.25,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (first != null && first.loadThumbnailFinished())
+                Image(image: first.thumbnailProvider(), fit: BoxFit.cover)
+              else
+                Container(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: has ? 1 : 0.35)),
+              Positioned(
+                left: 4,
+                top: 2,
+                child: Text('$day',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: has ? Colors.white : null,
+                      shadows: has
+                          ? const [Shadow(blurRadius: 4, color: Colors.black)]
+                          : null,
+                    )),
+              ),
+              if (has && indices.length > 1)
+                Positioned(
+                  right: 4,
+                  bottom: 2,
+                  child: Text('${indices.length}',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          shadows: [
+                            Shadow(blurRadius: 4, color: Colors.black)
+                          ])),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget contentBuilder(BuildContext context, AssetModel model, Widget? child) {
+    final style = widget.useLocal
+        ? settingModel.localViewStyle
+        : settingModel.cloudViewStyle;
+    if (style == 'calendar') {
+      return _calendarBuilder(context, model);
+    }
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final localeCode = Localizations.localeOf(context).languageCode;
@@ -997,7 +1317,7 @@ class GalleryBodyState extends State<GalleryBody>
           }
           DateFormat format = localeCode == 'zh'
               ? DateFormat('M月d日 EEE', 'zh')
-              : DateFormat('EEE, MMM d', 'en');
+              : DateFormat('EEE, d MMM', localeCode);
           children.add(GestureDetector(
             child: Container(
               height: 55,
@@ -1073,7 +1393,7 @@ class GalleryBodyState extends State<GalleryBody>
                     TextSpan(
                       text: localeCode == 'zh'
                           ? '${DateFormat('M', 'zh').format(date)}  '
-                          : '${DateFormat('MMMM', 'en').format(date)} ',
+                          : '${DateFormat('MMMM', localeCode).format(date)} ',
                       style: textTheme.headlineLarge?.copyWith(
                         color: colorScheme.onSurface,
                       ),
@@ -1151,7 +1471,7 @@ class GalleryBodyState extends State<GalleryBody>
           onLongPress: () async {
             if (!stateModel.isSelectionMode) {
               HapticFeedback.lightImpact();
-              toggleSelection(i);
+              _photoMenu(i);
             }
           },
           child: Stack(
@@ -1262,6 +1582,12 @@ class GalleryBodyState extends State<GalleryBody>
                   },
                 );
               }),
+              if (WdFotosData.instance.isPinned(all[i]))
+                const Positioned(
+                  top: 2,
+                  left: 2,
+                  child: Icon(Icons.push_pin, color: Colors.white, size: 16),
+                ),
               if (all[i].isLivePhoto())
                 Positioned(
                   top: 2,
@@ -1357,7 +1683,7 @@ class GalleryBodyState extends State<GalleryBody>
         }
         DateFormat format = localeCode == 'zh'
             ? DateFormat('M月d日 EEE', 'zh')
-            : DateFormat('EEE, MMM d', 'en');
+            : DateFormat('EEE, d MMM', localeCode);
         children.add(GestureDetector(
           child: Container(
             height: 55,
@@ -1606,3 +1932,57 @@ class CustomHalfCircleClipper extends CustomClipper<Rect> {
 }
 
 class _CustomScaleGestureRecognizer extends ScaleGestureRecognizer {}
+
+
+class _DayPhotosRoute extends StatelessWidget {
+  const _DayPhotosRoute({
+    required this.title,
+    required this.indices,
+    required this.useLocal,
+  });
+  final String title;
+  final List<int> indices;
+  final bool useLocal;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = useLocal ? assetModel.localAssets : assetModel.remoteAssets;
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: GridView.builder(
+        padding: const EdgeInsets.all(6),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+        ),
+        itemCount: indices.length,
+        itemBuilder: (_, k) {
+          final i = indices[k];
+          final a = all[i];
+          if (!a.loadThumbnailFinished()) a.thumbnailDataAsync();
+          return GestureDetector(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GalleryViewerRoute(
+                  useLocal: useLocal,
+                  originIndex: i,
+                ),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: a.loadThumbnailFinished()
+                  ? Image(image: a.thumbnailProvider(), fit: BoxFit.cover)
+                  : Container(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

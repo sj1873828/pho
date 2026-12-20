@@ -6,6 +6,7 @@ import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/storage/storage.dart';
 import 'package:img_syncer/util.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
+import 'package:img_syncer/wdfotos_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -44,6 +45,8 @@ class Global {
 
       final prefs = await SharedPreferences.getInstance();
       await WdFotosSettings.load();
+      WdFotosData.instance.load();
+    WdFotosData.instance.load();
       if (isDesktop()) {
         final galleryColumCount = prefs.getInt("galleryColumCount");
         if (galleryColumCount != null) {

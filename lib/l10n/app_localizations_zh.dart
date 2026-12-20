@@ -534,4 +534,61 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get mosaicView => '瀑布流';
 
+  @override
+  String get home => '首页';
+
+  @override
+  String get memories => '回忆';
+
+  @override
+  String get pinned => '已置顶';
+
+  @override
+  String get albums => '相册';
+
+  @override
+  String get today => '今天';
+
+  @override
+  String get thisWeek => '本周';
+
+  @override
+  String get recent => '最近';
+
+  @override
+  String get calendarView => '日历';
+
+  @override
+  String get pin => '置顶';
+
+  @override
+  String get unpin => '取消置顶';
+
+  @override
+  String get encryptPhoto => '加密';
+
+  @override
+  String get select => '选择';
+
+  @override
+  String get newAlbum => '新建相册';
+
+  @override
+  String get albumName => '相册名称';
+
+  @override
+  String get create => '创建';
+
+  @override
+  String get addToAlbum => '添加到相册';
+
+  @override
+  String get deleteAlbum => '删除相册';
+
+  @override
+  String get noPinned => '没有置顶照片。长按照片并选择置顶。';
+
+  @override
+  String get photosCount => '张照片';
+
 }

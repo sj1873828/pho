@@ -991,6 +991,45 @@ abstract class AppLocalizations {
 
   String get mosaicView;
 
+  String get home;
+
+  String get memories;
+
+  String get pinned;
+
+  String get albums;
+
+  String get today;
+
+  String get thisWeek;
+
+  String get recent;
+
+  String get calendarView;
+
+  String get pin;
+
+  String get unpin;
+
+  String get encryptPhoto;
+
+  String get select;
+
+  String get newAlbum;
+
+  String get albumName;
+
+  String get create;
+
+  String get addToAlbum;
+
+  String get deleteAlbum;
+
+  String get noPinned;
+
+  String get photosCount;
+
+
 }
 
 class _AppLocalizationsDelegate
