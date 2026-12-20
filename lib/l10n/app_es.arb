@@ -271,5 +271,18 @@
   "telegramSessionClosed": "Sin sesión de cuenta: se subirá con el bot (50 MB)",
   "telegramWaitCode": "Telegram te ha enviado un código: escríbelo aquí",
   "telegramWaitPassword": "Tu cuenta pide la contraseña en dos pasos",
-  "sectionsView": "Secciones"
+  "sectionsView": "Secciones",
+  "telegramDestination": "Destino de subida en Telegram",
+  "telegramSearchDestination": "Buscar grupo o canal",
+  "telegramSavedMessages": "Mensajes guardados",
+  "telegramKindGroup": "Grupo",
+  "telegramKindChannel": "Canal",
+  "telegramKindPrivate": "Chat privado",
+  "exportFullBackup": "Exportar copia completa cifrada",
+  "exportFullBackupDesc": "Todos los ajustes, nubes, secretos, histórico y la sesión de Telegram en un archivo .wdfotos cifrado con contraseña, para reinstalar sin volver a iniciar sesión",
+  "importFullBackup": "Importar copia completa cifrada",
+  "importFullBackupDesc": "Restaura un archivo .wdfotos con todo, incluida la sesión de Telegram",
+  "backupPassword": "Contraseña de la copia",
+  "backupWarning": "Este archivo equivale a acceso total a tu cuenta de Telegram y a tus nubes. Guárdalo como una contraseña y no lo compartas.",
+  "backupFailed": "La copia ha fallado (¿contraseña incorrecta?)"
 }
