@@ -184,5 +184,19 @@
   "syncCompleteNotification": "Sincronización terminada",
   "deleteStorage": "Eliminar almacenamiento",
   "editStorage": "Editar almacenamiento",
-  "urlWithRootPath": "URL (puede incluir la ruta raíz, p. ej. https://servidor:5005/fotos)"
+  "urlWithRootPath": "URL (puede incluir la ruta raíz, p. ej. https://servidor:5005/fotos)",
+  "encryption": "Cifrado",
+  "encryptionDesc": "Cifrar fotos y vídeos con AES-256-GCM en el teléfono antes de subirlos. La contraseña nunca sale del dispositivo; si la pierdes, no podrás recuperar lo cifrado",
+  "encryptionPassword": "Contraseña de cifrado",
+  "parallelUploads": "Subidas en paralelo",
+  "syncFilters": "Filtros de sincronización",
+  "filterAll": "Todo",
+  "filterPhotos": "Solo fotos",
+  "filterVideos": "Solo vídeos",
+  "syncFromDate": "Desde la fecha",
+  "syncToDate": "Hasta la fecha",
+  "clearDates": "Quitar fechas",
+  "viewStyle": "Modo de vista",
+  "gridView": "Cuadrícula",
+  "mosaicView": "Mosaico"
 }

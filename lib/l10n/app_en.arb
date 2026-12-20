@@ -184,5 +184,19 @@
   "syncCompleteNotification": "Sync finished",
   "deleteStorage": "Delete storage",
   "editStorage": "Edit storage",
-  "urlWithRootPath": "URL (may include the root path, e.g. https://server:5005/photos)"
+  "urlWithRootPath": "URL (may include the root path, e.g. https://server:5005/photos)",
+  "encryption": "Encryption",
+  "encryptionDesc": "Encrypt photos and videos with AES-256-GCM on the phone before uploading. The password never leaves the device; if you lose it, encrypted files cannot be recovered",
+  "encryptionPassword": "Encryption password",
+  "parallelUploads": "Parallel uploads",
+  "syncFilters": "Sync filters",
+  "filterAll": "All",
+  "filterPhotos": "Photos only",
+  "filterVideos": "Videos only",
+  "syncFromDate": "From date",
+  "syncToDate": "To date",
+  "clearDates": "Clear dates",
+  "viewStyle": "View style",
+  "gridView": "Grid",
+  "mosaicView": "Mosaic"
 }

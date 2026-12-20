@@ -503,4 +503,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editStorage => "编辑存储";
   @override
   String get urlWithRootPath => "URL（可包含根路径，例如 https://server:5005/photos）";
+  @override
+  String get encryption => "加密";
+  @override
+  String get encryptionDesc => "上传前在手机上用 AES-256-GCM 加密照片和视频。密码永不离开设备；丢失后无法恢复加密文件";
+  @override
+  String get encryptionPassword => "加密密码";
+  @override
+  String get parallelUploads => "并行上传";
+  @override
+  String get syncFilters => "同步过滤器";
+  @override
+  String get filterAll => "全部";
+  @override
+  String get filterPhotos => "仅照片";
+  @override
+  String get filterVideos => "仅视频";
+  @override
+  String get syncFromDate => "起始日期";
+  @override
+  String get syncToDate => "结束日期";
+  @override
+  String get clearDates => "清除日期";
+  @override
+  String get viewStyle => '视图样式';
+
+  @override
+  String get gridView => '网格';
+
+  @override
+  String get mosaicView => '瀑布流';
+
 }

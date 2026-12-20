@@ -46,6 +46,24 @@ bool shouldSyncAsset(
   if (uploadedIds[id] == true) {
     return false;
   }
+  // Filtros de sincronización de wdFotos: tipo y rango de fechas.
+  // El álbum es la carpeta local elegida (settingModel.localFolder).
+  final type = settingModel.syncFilterType;
+  if (type == 'photos' && asset.isVideo()) return false;
+  if (type == 'videos' && !asset.isVideo()) return false;
+  final date = asset.local?.createDateTime;
+  if (date != null) {
+    if (settingModel.syncFromDate.isNotEmpty) {
+      final from = DateTime.tryParse(settingModel.syncFromDate);
+      if (from != null && date.isBefore(from)) return false;
+    }
+    if (settingModel.syncToDate.isNotEmpty) {
+      final to = DateTime.tryParse(settingModel.syncToDate);
+      if (to != null && date.isAfter(to.add(const Duration(days: 1)))) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 

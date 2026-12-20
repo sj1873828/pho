@@ -973,6 +973,24 @@ abstract class AppLocalizations {
   String get deleteStorage;
   String get editStorage;
   String get urlWithRootPath;
+  String get encryption;
+  String get encryptionDesc;
+  String get encryptionPassword;
+  String get parallelUploads;
+  String get syncFilters;
+  String get filterAll;
+  String get filterPhotos;
+  String get filterVideos;
+  String get syncFromDate;
+  String get syncToDate;
+  String get clearDates;
+
+  String get viewStyle;
+
+  String get gridView;
+
+  String get mosaicView;
+
 }
 
 class _AppLocalizationsDelegate

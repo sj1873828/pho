@@ -88,6 +88,11 @@ class WdFotosSettings {
     settingModel.galleryColumCount = settingModel.localColumns;
     settingModel.notificationsEnabled =
         prefs.getBool('wd_notifications') ?? false;
+    settingModel.parallelUploads = prefs.getInt('wd_parallel_uploads') ?? 3;
+    settingModel.syncFilterType =
+        prefs.getString('wd_sync_filter_type') ?? 'all';
+    settingModel.syncFromDate = prefs.getString('wd_sync_from') ?? '';
+    settingModel.syncToDate = prefs.getString('wd_sync_to') ?? '';
 
     final raw = prefs.getString('wd_storages_json');
     if (raw != null && raw.isNotEmpty) {
@@ -257,6 +262,64 @@ class WdFotosSettings {
     settingModel.notifySettingsChanged();
   }
 
+  static Future<void> setViewStyle(bool local, String style) async {
+    final p = await SharedPreferences.getInstance();
+    if (local) {
+      settingModel.localViewStyle = style;
+      await p.setString('wd_view_style_local', style);
+      if (style == 'mosaic' && settingModel.localColumns > 3) {
+        await setColumns(local: 2);
+      }
+    } else {
+      settingModel.cloudViewStyle = style;
+      await p.setString('wd_view_style_cloud', style);
+      if (style == 'mosaic' && settingModel.cloudColumns > 3) {
+        await setColumns(cloud: 2);
+      }
+    }
+    settingModel.notifySettingsChanged();
+  }
+
+  static Future<void> setParallelUploads(int n) async {
+    settingModel.parallelUploads = n;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('wd_parallel_uploads', n);
+    settingModel.notifySettingsChanged();
+  }
+
+  static Future<void> setSyncFilter(
+      {String? type, String? from, String? to}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (type != null) {
+      settingModel.syncFilterType = type;
+      await prefs.setString('wd_sync_filter_type', type);
+    }
+    if (from != null) {
+      settingModel.syncFromDate = from;
+      await prefs.setString('wd_sync_from', from);
+    }
+    if (to != null) {
+      settingModel.syncToDate = to;
+      await prefs.setString('wd_sync_to', to);
+    }
+    settingModel.notifySettingsChanged();
+  }
+
+  /// Cifrado AES-256-GCM en el dispositivo (servidor Go local 127.0.0.1)
+  /// antes de subir; la contraseña nunca sale del teléfono.
+  static Future<void> setEncryption(bool enabled, String password) async {
+    settingModel.setEncryptSwitch(enabled);
+    settingModel.setEncryptionType(
+        enabled ? EncryptionType.aesGcm : EncryptionType.none);
+    settingModel.setEncryptionPassword(password);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('enable_encrypt', enabled);
+    await prefs.setInt('encryption_type',
+        (enabled ? EncryptionType.aesGcm : EncryptionType.none).index);
+    await prefs.setString('encryption_password', password);
+    settingModel.notifySettingsChanged();
+  }
+
   static Future<void> setNotifications(bool enabled) async {
     settingModel.notificationsEnabled = enabled;
     final prefs = await SharedPreferences.getInstance();
@@ -276,6 +339,12 @@ class WdFotosSettings {
       'localColumns': settingModel.localColumns,
       'cloudColumns': settingModel.cloudColumns,
       'notificationsEnabled': settingModel.notificationsEnabled,
+      'parallelUploads': settingModel.parallelUploads,
+      'syncFilterType': settingModel.syncFilterType,
+      'syncFromDate': settingModel.syncFromDate,
+      'syncToDate': settingModel.syncToDate,
+      'localViewStyle': settingModel.localViewStyle,
+      'cloudViewStyle': settingModel.cloudViewStyle,
       'localFolder': prefs.getString('localFolder') ?? '',
       'defaultStorageId': defaultStorageId,
       'viewStorageId': viewStorageId,
@@ -327,6 +396,19 @@ class WdFotosSettings {
     }
     if (data['cloudColumns'] is int) {
       await prefs.setInt('wd_cloud_columns', data['cloudColumns'] as int);
+    }
+    if (data['parallelUploads'] is int) {
+      await prefs.setInt('wd_parallel_uploads', data['parallelUploads'] as int);
+    }
+    if (data['syncFilterType'] != null) {
+      await prefs.setString(
+          'wd_sync_filter_type', data['syncFilterType'].toString());
+    }
+    if (data['syncFromDate'] != null) {
+      await prefs.setString('wd_sync_from', data['syncFromDate'].toString());
+    }
+    if (data['syncToDate'] != null) {
+      await prefs.setString('wd_sync_to', data['syncToDate'].toString());
     }
     if (data['notificationsEnabled'] is bool) {
       await prefs.setBool(

@@ -915,6 +915,44 @@ class GalleryBodyState extends State<GalleryBody>
     );
   }
 
+  Widget _groupWidget(List<Widget> items, List<double> heights, bool mosaic) {
+    if (!mosaic || items.isEmpty) {
+      return Wrap(
+        spacing: 2,
+        runSpacing: 2.0,
+        alignment: WrapAlignment.start,
+        children: items,
+      );
+    }
+    final cols = columCount < 1 ? 1 : columCount;
+    final columns = List.generate(cols, (_) => <Widget>[]);
+    final colHeights = List.filled(cols, 0.0);
+    for (int k = 0; k < items.length; k++) {
+      int best = 0;
+      for (int c = 1; c < cols; c++) {
+        if (colHeights[c] < colHeights[best]) best = c;
+      }
+      columns[best].add(Padding(
+          padding: const EdgeInsets.only(bottom: 6), child: items[k]));
+      colHeights[best] += heights[k] + 6;
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int c = 0; c < cols; c++) ...[
+            if (c > 0) const SizedBox(width: 6),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: columns[c])),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget contentBuilder(BuildContext context, AssetModel model, Widget? child) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -932,8 +970,13 @@ class GalleryBodyState extends State<GalleryBody>
     final totalHeight = MediaQuery.of(context).size.height;
     final imgWidth = totalwidth / columCount;
     final imgHeight = imgWidth;
+    final mosaic = (widget.useLocal
+            ? settingModel.localViewStyle
+            : settingModel.cloudViewStyle) ==
+        'mosaic';
 
     var currentChildren = <Widget>[];
+    var currentHeights = <double>[];
     DateTime? currentDateTime;
     DateTime? preDateTime;
     double currentScrollOffset = 0;
@@ -1009,18 +1052,14 @@ class GalleryBodyState extends State<GalleryBody>
           ));
         }
 
-        children.add(Wrap(
-          spacing: 2, // 主轴(水平)方向间距
-          runSpacing: 2.0, // 纵轴（垂直）方向间距
-          alignment: WrapAlignment.start,
-          children: currentChildren,
-        ));
+        children.add(_groupWidget(currentChildren, currentHeights, mosaic));
         if (preDateTime != null) {
           _dateLocateMap[preDateTime]!.count = currentChildren.length;
         }
         currentScrollOffset -= 2;
         _dateLocateMap[date] = LocateInfo(location: currentScrollOffset);
         currentChildren = <Widget>[];
+        currentHeights = <double>[];
         preDateTime = date;
         if (currentDateTime == null || date.month != currentDateTime.month) {
           children.add(
@@ -1065,6 +1104,20 @@ class GalleryBodyState extends State<GalleryBody>
           });
         }
       }
+      double tileHeight = imgHeight;
+      if (mosaic) {
+        double ratio = 1.0;
+        final la = all[i].local;
+        if (la != null && la.width > 0 && la.height > 0) {
+          ratio = la.height / la.width;
+        } else {
+          final seed = (all[i].remote?.path ?? '').hashCode.abs() % 5;
+          ratio = [0.75, 1.0, 1.25, 1.5, 0.85][seed];
+        }
+        if (ratio < 0.55) ratio = 0.55;
+        if (ratio > 1.9) ratio = 1.9;
+        tileHeight = imgWidth * ratio;
+      }
       var child = GestureDetector(
           onTap: () async {
             if (stateModel.isSelectionMode) {
@@ -1106,9 +1159,12 @@ class GalleryBodyState extends State<GalleryBody>
               // image
               Container(
                   width: imgWidth,
-                  height: imgHeight,
+                  height: tileHeight,
                   padding: const EdgeInsets.all(0),
-                  child: Hero(
+                  child: ClipRRect(
+                    borderRadius:
+                        BorderRadius.circular(mosaic ? 12 : 0),
+                    child: Hero(
                     tag:
                         "asset_${all[i].hasLocal ? "local" : "remote"}_${all[i].hasLocal ? all[i].local!.id : all[i].remote!.path}",
                     child: needLoadThumbnail && all[i].loadThumbnailFinished()
@@ -1136,6 +1192,7 @@ class GalleryBodyState extends State<GalleryBody>
                         },
                       );
                     },
+                    ),
                   )),
               Consumer<StateModel>(builder: (context, stateModel, child) {
                 return FutureBuilder<String>(
@@ -1251,7 +1308,7 @@ class GalleryBodyState extends State<GalleryBody>
                 if (_selectedIndices[i] ?? false)
                   Container(
                     width: imgWidth,
-                    height: imgHeight,
+                    height: tileHeight,
                     color: colorScheme.scrim.withValues(alpha: 0.4),
                   ),
                 Positioned(
@@ -1281,7 +1338,10 @@ class GalleryBodyState extends State<GalleryBody>
             ],
           ));
       currentChildren.add(child);
-      if (currentChildren.length % columCount == 1) {
+      currentHeights.add(tileHeight);
+      if (mosaic) {
+        currentScrollOffset += (tileHeight + 6) / columCount;
+      } else if (currentChildren.length % columCount == 1) {
         currentScrollOffset += imgHeight + 2;
       }
       currentDateTime = all[i].dateCreated();
@@ -1350,12 +1410,7 @@ class GalleryBodyState extends State<GalleryBody>
           ),
           onTap: () => showDateLocateDialog(),
         ));
-        children.add(Wrap(
-          spacing: 2, // 主轴(水平)方向间距
-          runSpacing: 2.0, // 纵轴（垂直）方向间距
-          alignment: WrapAlignment.start,
-          children: currentChildren,
-        ));
+        children.add(_groupWidget(currentChildren, currentHeights, mosaic));
       }
     }
     maxScrollOffset = currentScrollOffset;

@@ -47,6 +47,12 @@ class SettingModel extends ChangeNotifier {
   int cloudColumns = 4;
   String viewMode = 'movil'; // movil | tv
   bool notificationsEnabled = false;
+  int parallelUploads = 3;
+  String localViewStyle = 'grid';
+  String cloudViewStyle = 'grid';
+  String syncFilterType = 'all'; // all | photos | videos
+  String syncFromDate = ''; // yyyy-MM-dd, vacío = sin límite
+  String syncToDate = '';
   bool get isTvMode => viewMode == 'tv';
   void notifySettingsChanged() => notifyListeners();
 

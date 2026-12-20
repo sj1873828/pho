@@ -516,4 +516,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editStorage => "Edit storage";
   @override
   String get urlWithRootPath => "URL (may include the root path, e.g. https://server:5005/photos)";
+  @override
+  String get encryption => "Encryption";
+  @override
+  String get encryptionDesc => "Encrypt photos and videos with AES-256-GCM on the phone before uploading. The password never leaves the device; if you lose it, encrypted files cannot be recovered";
+  @override
+  String get encryptionPassword => "Encryption password";
+  @override
+  String get parallelUploads => "Parallel uploads";
+  @override
+  String get syncFilters => "Sync filters";
+  @override
+  String get filterAll => "All";
+  @override
+  String get filterPhotos => "Photos only";
+  @override
+  String get filterVideos => "Videos only";
+  @override
+  String get syncFromDate => "From date";
+  @override
+  String get syncToDate => "To date";
+  @override
+  String get clearDates => "Clear dates";
+  @override
+  String get viewStyle => 'View style';
+
+  @override
+  String get gridView => 'Grid';
+
+  @override
+  String get mosaicView => 'Mosaic';
+
 }

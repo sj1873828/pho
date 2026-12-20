@@ -68,7 +68,7 @@ Future<void> reloadAutoSyncTimer() async {
       storage: storageClient,
       assets: all,
       uploadedIds: uploadedIds,
-      parallelCount: 1,
+      parallelCount: settingModel.parallelUploads,
       shouldStop: () => stateModel.needStopSync,
       refreshUnSync: true,
       callbacks: SyncCallbacks(

@@ -501,4 +501,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get editStorage => "Editar almacenamiento";
   @override
   String get urlWithRootPath => "URL (puede incluir la ruta raíz, p. ej. https://servidor:5005/fotos)";
+  @override
+  String get encryption => "Cifrado";
+  @override
+  String get encryptionDesc => "Cifrar fotos y vídeos con AES-256-GCM en el teléfono antes de subirlos. La contraseña nunca sale del dispositivo; si la pierdes, no podrás recuperar lo cifrado";
+  @override
+  String get encryptionPassword => "Contraseña de cifrado";
+  @override
+  String get parallelUploads => "Subidas en paralelo";
+  @override
+  String get syncFilters => "Filtros de sincronización";
+  @override
+  String get filterAll => "Todo";
+  @override
+  String get filterPhotos => "Solo fotos";
+  @override
+  String get filterVideos => "Solo vídeos";
+  @override
+  String get syncFromDate => "Desde la fecha";
+  @override
+  String get syncToDate => "Hasta la fecha";
+  @override
+  String get clearDates => "Quitar fechas";
+  @override
+  String get viewStyle => 'Modo de vista';
+
+  @override
+  String get gridView => 'Cuadrícula';
+
+  @override
+  String get mosaicView => 'Mosaico';
+
 }

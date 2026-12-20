@@ -7,6 +7,7 @@ import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/l10n/app_localizations.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/wdfotos_settings.dart';
@@ -107,6 +108,123 @@ class SettingsRouteState extends State<SettingsRoute> {
                 _columnsTile(context, l10n.gridColumnsCloud,
                     model.cloudColumns,
                     (v) => WdFotosSettings.setColumns(cloud: v)),
+                const Divider(),
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_outlined),
+                  title: Text(l10n.encryption),
+                  subtitle: Text(l10n.encryptionDesc),
+                  value: model.enableEncrypt,
+                  onChanged: (v) async {
+                    if (v && model.encryptionPassword.isEmpty) {
+                      final pw = await _askPassword(context);
+                      if (pw == null || pw.isEmpty) return;
+                      await WdFotosSettings.setEncryption(true, pw);
+                    } else {
+                      await WdFotosSettings.setEncryption(
+                          v, model.encryptionPassword);
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.password_outlined),
+                  title: Text(l10n.encryptionPassword),
+                  subtitle: Text(
+                      model.encryptionPassword.isEmpty ? '—' : '••••••••'),
+                  onTap: () async {
+                    final pw = await _askPassword(context);
+                    if (pw != null) {
+                      await WdFotosSettings.setEncryption(
+                          model.enableEncrypt, pw);
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.cloud_upload_outlined),
+                  title: Text(l10n.parallelUploads),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove),
+                        onPressed: model.parallelUploads > 1
+                            ? () => WdFotosSettings.setParallelUploads(
+                                model.parallelUploads - 1)
+                            : null,
+                      ),
+                      Text('${model.parallelUploads}'),
+                      IconButton(
+                        icon: const Icon(Icons.add),
+                        onPressed: model.parallelUploads < 8
+                            ? () => WdFotosSettings.setParallelUploads(
+                                model.parallelUploads + 1)
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.filter_alt_outlined),
+                  title: Text(l10n.syncFilters),
+                  subtitle: Text(
+                      '${model.syncFromDate.isEmpty ? '' : '${l10n.syncFromDate}: ${model.syncFromDate}  '}'
+                      '${model.syncToDate.isEmpty ? '' : '${l10n.syncToDate}: ${model.syncToDate}'}'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                          value: 'all', label: Text(l10n.filterAll)),
+                      ButtonSegment(
+                          value: 'photos', label: Text(l10n.filterPhotos)),
+                      ButtonSegment(
+                          value: 'videos', label: Text(l10n.filterVideos)),
+                    ],
+                    selected: {model.syncFilterType},
+                    onSelectionChanged: (s) =>
+                        WdFotosSettings.setSyncFilter(type: s.first),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    TextButton(
+                      onPressed: () async {
+                        final d = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now(),
+                          firstDate: DateTime(1990),
+                          lastDate: DateTime(2100),
+                        );
+                        if (d != null) {
+                          await WdFotosSettings.setSyncFilter(
+                              from: d.toIso8601String().substring(0, 10));
+                        }
+                      },
+                      child: Text(l10n.syncFromDate),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final d = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now(),
+                          firstDate: DateTime(1990),
+                          lastDate: DateTime(2100),
+                        );
+                        if (d != null) {
+                          await WdFotosSettings.setSyncFilter(
+                              to: d.toIso8601String().substring(0, 10));
+                        }
+                      },
+                      child: Text(l10n.syncToDate),
+                    ),
+                    TextButton(
+                      onPressed: () => WdFotosSettings.setSyncFilter(
+                          from: '', to: ''),
+                      child: Text(l10n.clearDates),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -155,6 +273,50 @@ class SettingsRouteState extends State<SettingsRoute> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<String?> _askPassword(BuildContext context) async {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.encryptionPassword),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          autofocus: true,
+          decoration: InputDecoration(labelText: l10n.encryptionPassword),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _viewStyleTile(BuildContext context, AppLocalizations l10n,
+      bool local, SettingModel setting) {
+    final style = local ? setting.localViewStyle : setting.cloudViewStyle;
+    return ListTile(
+      leading: Icon(local ? Icons.phone_android : Icons.cloud_outlined),
+      title: Text('${l10n.viewStyle} · ${local ? l10n.local : l10n.cloud}'),
+      trailing: SegmentedButton<String>(
+        segments: [
+          ButtonSegment(value: 'grid', label: Text(l10n.gridView)),
+          ButtonSegment(value: 'mosaic', label: Text(l10n.mosaicView)),
+        ],
+        selected: {style},
+        onSelectionChanged: (v) =>
+            WdFotosSettings.setViewStyle(local, v.first),
       ),
     );
   }

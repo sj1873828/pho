@@ -184,5 +184,19 @@
   "syncCompleteNotification": "同步完成",
   "deleteStorage": "删除存储",
   "editStorage": "编辑存储",
-  "urlWithRootPath": "URL（可包含根路径，例如 https://server:5005/photos）"
+  "urlWithRootPath": "URL（可包含根路径，例如 https://server:5005/photos）",
+  "encryption": "加密",
+  "encryptionDesc": "上传前在手机上用 AES-256-GCM 加密照片和视频。密码永不离开设备；丢失后无法恢复加密文件",
+  "encryptionPassword": "加密密码",
+  "parallelUploads": "并行上传",
+  "syncFilters": "同步过滤器",
+  "filterAll": "全部",
+  "filterPhotos": "仅照片",
+  "filterVideos": "仅视频",
+  "syncFromDate": "起始日期",
+  "syncToDate": "结束日期",
+  "clearDates": "清除日期",
+  "viewStyle": "视图样式",
+  "gridView": "网格",
+  "mosaicView": "瀑布流"
 }
