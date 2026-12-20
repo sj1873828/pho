@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:pointycastle/export.dart';
@@ -589,6 +590,102 @@ class TelegramService {
     return remoteOk && replicaOk;
   }
 
+
+  /// Asegura la miniatura local de [entry] en la caché de la app y
+  /// devuelve su archivo, regenerándola si falta (entradas subidas
+  /// antes de 1.0.5, de otro dispositivo o cuya miniatura no se
+  /// guardó). Orden: copia local que siga en el móvil, vista previa
+  /// subida a Telegram (descifrando si va cifrada) y, para imágenes
+  /// no enormes, el original reducido. Sin esto la rejilla de Nube
+  /// enseñaba solo el candado aunque la subida fuera perfecta.
+  static Future<File?> ensureThumb(TelegramEntry entry) async {
+    final existing = await TelegramDb.localThumbFile(entry);
+    if (existing != null) return existing;
+    Uint8List? jpeg;
+    // 1) La foto/vídeo sigue en este dispositivo.
+    try {
+      if (entry.localId.isNotEmpty) {
+        final entity = await AssetEntity.fromId(entry.localId);
+        jpeg = await entity?.thumbnailDataWithSize(
+            const ThumbnailSize(320, 320),
+            quality: 70);
+      }
+    } catch (_) {}
+    // 2) Vista previa subida a Telegram (mensaje de preview).
+    if ((jpeg == null || jpeg.isEmpty) &&
+        entry.previewMessageId != null &&
+        WdFotosSettings.telegramClientConfigured &&
+        await _useClient()) {
+      try {
+        var path = await TelegramClientService.instance
+            .downloadMessageFile(
+          chatId: entry.chatId,
+          messageId: entry.chatTitle == null
+              ? entry.previewMessageId! << 20
+              : entry.previewMessageId!,
+        );
+        var bytes = await File(path).readAsBytes();
+        if (entry.encrypted) {
+          final pw = settingModel.encryptionPassword;
+          if (pw.isNotEmpty) {
+            bytes = TelegramCrypto.decrypt(bytes, pw);
+          }
+        }
+        if (_looksLikeJpeg(bytes)) jpeg = bytes;
+      } catch (_) {}
+    }
+    if ((jpeg == null || jpeg.isEmpty) &&
+        entry.previewFileId != null &&
+        entry.previewFileId!.isNotEmpty &&
+        WdFotosSettings.telegramBotConfigured) {
+      try {
+        final url = await fileDownloadUrl(entry.previewFileId!);
+        if (url != null) {
+          final r = await http
+              .get(Uri.parse(url))
+              .timeout(const Duration(seconds: 30));
+          if (r.statusCode == 200) {
+            var bytes = r.bodyBytes;
+            if (entry.encrypted) {
+              final pw = settingModel.encryptionPassword;
+              if (pw.isNotEmpty) {
+                bytes = TelegramCrypto.decrypt(bytes, pw);
+              }
+            }
+            if (_looksLikeJpeg(bytes)) jpeg = bytes;
+          }
+        }
+      } catch (_) {}
+    }
+    // 3) Imagen original no enorme: descargar y reducir.
+    if ((jpeg == null || jpeg.isEmpty) &&
+        !entry.isVideo &&
+        entry.size > 0 &&
+        entry.size <= 25 * 1024 * 1024) {
+      try {
+        final original = await downloadEntryOriginal(entry);
+        final decoded = img.decodeImage(await original.readAsBytes());
+        if (decoded != null) {
+          final small = img.copyResize(decoded,
+              width: decoded.width >= decoded.height ? 320 : null,
+              height: decoded.height > decoded.width ? 320 : null);
+          jpeg = Uint8List.fromList(img.encodeJpg(small, quality: 70));
+        }
+      } catch (_) {}
+    }
+    if (jpeg == null || jpeg.isEmpty) return null;
+    try {
+      final name = await TelegramDb.saveThumb(entry.key, jpeg);
+      await TelegramDb.instance.setThumbFile(entry.key, name);
+      return TelegramDb.localThumbFile(entry.withThumbFile(name));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _looksLikeJpeg(List<int> b) =>
+      b.length > 3 && b[0] == 0xFF && b[1] == 0xD8;
+
   /// Sube [assets] (locales). Con [onlyNew] salta lo que ya consta en
   /// el histórico (misma huella nombre|fecha|tamaño, de cualquier
   /// dispositivo). Sin [onlyNew] sube todo lo pasado: «sincronizar
@@ -679,9 +776,16 @@ class TelegramService {
     // 1) Vista previa pequeña.
     int? previewMessageId;
     String? previewFileId;
-    final thumb = await entity.thumbnailDataWithSize(
+    var thumb = await entity.thumbnailDataWithSize(
         const ThumbnailSize(320, 320),
         quality: 70);
+    if (thumb == null || thumb.isEmpty) {
+      // Respaldo: la miniatura que ya usa la galería; sin ella la
+      // entrada quedaba sin preview en Nube aunque subiera bien.
+      try {
+        thumb = await asset.thumbnailDataAsync();
+      } catch (_) {}
+    }
     if (thumb != null && thumb.isNotEmpty) {
       if (encrypt) {
         final enc = TelegramCrypto.encrypt(thumb, password);
