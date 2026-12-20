@@ -677,7 +677,8 @@ class TelegramHistoryView extends StatefulWidget {
 class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   final Map<String, String?> _previewUrls = {};
   final Map<String, Future<File?>> _thumbFiles = {};
-  final Set<String> _thumbTried = {};
+  int? _previewCount;
+  bool _regenerating = false;
 
   @override
   void initState() {
@@ -685,11 +686,21 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
     TelegramDb.instance.revision.addListener(_refresh);
     TelegramService.refreshDb().then((_) {
       if (mounted) setState(() {});
+      _updateDiag();
     });
+    _updateDiag();
   }
 
   void _refresh() {
     if (mounted) setState(() {});
+    _updateDiag();
+  }
+
+  Future<void> _updateDiag() async {
+    final n = await TelegramDb.instance.countLocalPreviews();
+    if (mounted && n != _previewCount) {
+      setState(() => _previewCount = n);
+    }
   }
 
   @override
@@ -762,26 +773,40 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
     );
   }
 
+  /// Preview de la entrada: primero la interna (por id); si falta
+  /// en este dispositivo se regenera automáticamente al abrir la
+  /// vista (copia local, preview de Telegram u original reducido)
+  /// y queda guardada internamente. Antes, si el índice traía
+  /// thumbFile pero el archivo no existía aquí, nunca se regeneraba
+  /// y la fila quedaba con el icono para siempre.
   Widget _leading(TelegramEntry e) {
-    if (e.thumbFile == null || e.thumbFile!.isEmpty) {
-      // Sin miniatura en caché: regenerarla una vez (copia local,
-      // vista previa de Telegram u original reducido) y refrescar.
-      if (_thumbTried.add(e.key)) {
-        TelegramService.ensureThumb(e).then((f) {
-          if (f != null && mounted) setState(() {});
-        });
+    final future = _thumbFiles.putIfAbsent(e.key, () async {
+      final local = await TelegramDb.localThumbFile(e);
+      if (local != null) return local;
+      if (mounted && !_regenerating) {
+        setState(() => _regenerating = true);
       }
-      return _networkPreview(e);
-    }
-    final future = _thumbFiles.putIfAbsent(
-        '${e.key}|${e.thumbFile}', () => TelegramDb.localThumbFile(e));
+      final regenerated = await TelegramService.ensureThumb(e);
+      if (mounted) {
+        setState(() => _regenerating = false);
+        _updateDiag();
+      }
+      return regenerated;
+    });
     return FutureBuilder<File?>(
       future: future,
       builder: (context, snapshot) {
         final file = snapshot.data;
         if (file == null) {
-          // Aún cargando o miniatura de otro dispositivo que no está
-          // en este móvil: vista previa en claro o icono, como antes.
+          if (snapshot.connectionState != ConnectionState.done) {
+            return _thumbBox(const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ));
+          }
           return _networkPreview(e);
         }
         return _withBadges(
@@ -794,11 +819,35 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
     );
   }
 
+  /// Diagnóstico visible: entradas en el índice y previews internas
+  /// en este dispositivo, para saber qué pasa sin adivinar.
+  Widget _diagHeader(int total) {
+    final previews = _previewCount;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${l10n.telegramDiagEntries}: $total · '
+              '${l10n.telegramDiagPreviews}: ${previews ?? '…'}'
+              '${_regenerating ? ' · ${l10n.telegramDiagRegenerating}' : ''}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = TelegramDb.instance.sorted;
+    final Widget body;
     if (entries.isEmpty) {
-      return Padding(
+      body = Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: Column(
@@ -815,38 +864,52 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
           ),
         ),
       );
+    } else {
+      body = ListView.builder(
+        shrinkWrap: widget.shrinkWrap,
+        physics: widget.shrinkWrap
+            ? const NeverScrollableScrollPhysics()
+            : null,
+        itemCount: entries.length,
+        itemBuilder: (context, i) {
+          final e = entries[i];
+          final date =
+              e.date.length >= 10 ? e.date.substring(0, 10) : e.date;
+          return ListTile(
+            leading: _leading(e),
+            title: Text(e.name, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              '$date · ${e.deviceName} · '
+              '${e.encrypted ? l10n.telegramEncrypted : l10n.telegramPlain}'
+              '${e.chatTitle != null && e.chatTitle!.isNotEmpty ? ' · ${e.chatTitle}' : ''}'
+              '${e.topicId != null ? ' · topic ${e.topicId}' : ''}'
+              '${e.originalMessageId != null ? ' · #${e.originalMessageId}' : ''}',
+            ),
+            trailing: Icon(e.encrypted
+                ? Icons.lock_outline
+                : Icons.lock_open_outlined),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TelegramEntryViewer(entry: e),
+                ),
+              );
+            },
+          );
+        },
+      );
     }
-    return ListView.builder(
-      shrinkWrap: widget.shrinkWrap,
-      physics: widget.shrinkWrap
-          ? const NeverScrollableScrollPhysics()
-          : null,
-      itemCount: entries.length,
-      itemBuilder: (context, i) {
-        final e = entries[i];
-        final date = e.date.length >= 10 ? e.date.substring(0, 10) : e.date;
-        return ListTile(
-          leading: _leading(e),
-          title: Text(e.name, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            '$date · ${e.deviceName} · '
-            '${e.encrypted ? l10n.telegramEncrypted : l10n.telegramPlain}'
-            '${e.chatTitle != null && e.chatTitle!.isNotEmpty ? ' · ${e.chatTitle}' : ''}'
-            '${e.topicId != null ? ' · topic ${e.topicId}' : ''}'
-            '${e.originalMessageId != null ? ' · #${e.originalMessageId}' : ''}',
-          ),
-          trailing: Icon(e.encrypted
-              ? Icons.lock_outline
-              : Icons.lock_open_outlined),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TelegramEntryViewer(entry: e),
-              ),
-            );
-          },
-        );
-      },
+    if (widget.shrinkWrap) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [_diagHeader(entries.length), body],
+      );
+    }
+    return Column(
+      children: [
+        _diagHeader(entries.length),
+        Expanded(child: body),
+      ],
     );
   }
 }
