@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
+import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Una foto/vídeo subido a Telegram, tal como queda en la base de datos
@@ -32,6 +34,7 @@ class TelegramEntry {
     this.remoteName,
     this.chatId,
     this.chatTitle,
+    this.thumbFile,
   });
 
   /// `<deviceId>:<localId>` — único por dispositivo y foto.
@@ -61,6 +64,52 @@ class TelegramEntry {
   final int? chatId;
   final String? chatTitle;
 
+  /// Nombre (solo el nombre, sin ruta) de la miniatura local en
+  /// `<documentos>/telegram_thumbs/`, derivado por hash de [key]:
+  /// no contiene el nombre original. Es un archivo solo de este
+  /// dispositivo (en claro aunque la subida vaya cifrada, para poder
+  /// mostrar la rejilla sin descargar); si la entrada viene de otro
+  /// dispositivo vía WebDAV el archivo puede no existir aquí y la
+  /// interfaz cae al icono/vista previa de siempre. Ausente en JSON
+  /// antiguo (1.0.4 y anteriores): compatible.
+  final String? thumbFile;
+
+  bool get isVideo {
+    final mime = mimeType ?? '';
+    if (mime.startsWith('video/')) return true;
+    final lower = name.toLowerCase();
+    return lower.endsWith('.mp4') ||
+        lower.endsWith('.mov') ||
+        lower.endsWith('.mkv') ||
+        lower.endsWith('.webm') ||
+        lower.endsWith('.avi') ||
+        lower.endsWith('.m4v') ||
+        lower.endsWith('.3gp');
+  }
+
+  TelegramEntry withThumbFile(String? value) => TelegramEntry(
+        key: key,
+        localId: localId,
+        name: name,
+        date: date,
+        uploadedAt: uploadedAt,
+        deviceId: deviceId,
+        deviceName: deviceName,
+        encrypted: encrypted,
+        topicId: topicId,
+        size: size,
+        mimeType: mimeType,
+        originalMessageId: originalMessageId,
+        originalFileId: originalFileId,
+        originalFileUniqueId: originalFileUniqueId,
+        previewMessageId: previewMessageId,
+        previewFileId: previewFileId,
+        remoteName: remoteName,
+        chatId: chatId,
+        chatTitle: chatTitle,
+        thumbFile: value,
+      );
+
   /// Huella para «solo nuevas» entre dispositivos: misma foto subida
   /// desde otro teléfono tiene otro localId, pero mismo nombre, fecha
   /// y tamaño.
@@ -86,6 +135,7 @@ class TelegramEntry {
         'remoteName': remoteName,
         'chatId': chatId,
         'chatTitle': chatTitle,
+        'thumbFile': thumbFile,
       };
 
   factory TelegramEntry.fromJson(Map<String, dynamic> j) => TelegramEntry(
@@ -110,6 +160,7 @@ class TelegramEntry {
         remoteName: j['remoteName']?.toString(),
         chatId: j['chatId'] is int ? j['chatId'] as int : null,
         chatTitle: j['chatTitle']?.toString(),
+        thumbFile: j['thumbFile']?.toString(),
       );
 }
 
@@ -189,7 +240,13 @@ class TelegramDb {
       if (i < 0) {
         entries.add(e);
       } else if (e.uploadedAt.compareTo(entries[i].uploadedAt) > 0) {
-        entries[i] = e;
+        // La miniatura local es de este dispositivo: si la copia que
+        // llega (WebDAV/otro móvil) no trae thumbFile, se conserva el
+        // de aquí para no perder la rejilla.
+        entries[i] = (e.thumbFile == null || e.thumbFile!.isEmpty) &&
+                entries[i].thumbFile != null
+            ? e.withThumbFile(entries[i].thumbFile)
+            : e;
       }
     }
   }
@@ -244,6 +301,73 @@ class TelegramDb {
     _merge([entry]);
     await saveLocal();
     revision.value++;
+  }
+
+  /// Quita la entrada del índice local (sin tocar Telegram; de eso se
+  /// encarga TelegramService.deleteEntry). Devuelve true si existía.
+  Future<bool> remove(String key) async {
+    await loadLocal();
+    final before = entries.length;
+    entries.removeWhere((e) => e.key == key);
+    if (entries.length == before) return false;
+    await saveLocal();
+    revision.value++;
+    return true;
+  }
+
+  // --- Miniaturas locales -------------------------------------------
+  // JPEG pequeño (~320 px, la misma vista previa que se sube) en
+  // <documentos>/telegram_thumbs/, con nombre = SHA-256 de la clave
+  // de la entrada: ningún nombre original en claro en el disco.
+
+  static String hashedFileName(String seed, String extension) {
+    final digest = SHA256Digest();
+    final input = Uint8List.fromList(utf8.encode(seed));
+    final out = Uint8List(digest.digestSize);
+    digest.update(input, 0, input.length);
+    digest.doFinal(out, 0);
+    final hex =
+        out.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '$hex.$extension';
+  }
+
+  static Future<Directory> thumbsDirectory() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final thumbs = Directory('${dir.path}/telegram_thumbs');
+    if (!await thumbs.exists()) {
+      await thumbs.create(recursive: true);
+    }
+    return thumbs;
+  }
+
+  /// Guarda la miniatura de la entrada [key] y devuelve su nombre de
+  /// archivo para TelegramEntry.thumbFile.
+  static Future<String> saveThumb(String key, List<int> jpegBytes) async {
+    final name = hashedFileName(key, 'jpg');
+    final dir = await thumbsDirectory();
+    await File('${dir.path}/$name').writeAsBytes(jpegBytes, flush: true);
+    return name;
+  }
+
+  /// Archivo de miniatura local de [entry], o null si no hay
+  /// referencia o el archivo no existe en este dispositivo.
+  static Future<File?> localThumbFile(TelegramEntry entry) async {
+    final name = entry.thumbFile;
+    if (name == null || name.isEmpty) return null;
+    // Solo el nombre base: el JSON puede venir de WebDAV y no debe
+    // poder apuntar fuera de telegram_thumbs/.
+    final base = name.split('/').last.split('\\').last;
+    if (base.isEmpty) return null;
+    final dir = await thumbsDirectory();
+    final file = File('${dir.path}/$base');
+    return await file.exists() ? file : null;
+  }
+
+  static Future<void> deleteThumb(TelegramEntry entry) async {
+    try {
+      final file = await localThumbFile(entry);
+      if (file != null) await file.delete();
+    } catch (_) {}
   }
 
   /// URL del archivo JSON en el WebDAV del usuario. El campo de ajustes
