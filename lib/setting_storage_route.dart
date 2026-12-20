@@ -71,7 +71,7 @@ class SettingStorageRouteBodyState extends State<SettingStorageRouteBody> {
         form = const NFSForm();
         break;
       default:
-        form = const Text('Not implemented');
+        form = Text(l10n.notImplemented);
     }
     return SingleChildScrollView(
       child: Column(

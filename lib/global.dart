@@ -18,7 +18,6 @@ import 'event_bus.dart';
 late String httpBaseUrl;
 late int grpcPort;
 late int httpPort;
-bool useRemoteServer = false;
 bool isDebug = false;
 
 Color? seedColor;
@@ -41,10 +40,6 @@ class Global {
       grpcPort = int.parse(ports[0]);
       httpPort = int.parse(ports[1]);
       storage = RemoteStorage("127.0.0.1", int.parse(ports[0]));
-      if (useRemoteServer) {
-        httpBaseUrl = "http://192.168.100.213:8000";
-        storage = RemoteStorage("192.168.100.213", 50051);
-      }
 
       final prefs = await SharedPreferences.getInstance();
       if (isDesktop()) {
@@ -149,9 +144,6 @@ class Global {
 
 DateTime? lastAliveTime;
 Future<void> checkServer() async {
-  if (useRemoteServer) {
-    return;
-  }
   if (lastAliveTime != null &&
       DateTime.now().difference(lastAliveTime!) < const Duration(seconds: 60)) {
     return;

@@ -140,5 +140,10 @@
   "bgSyncSuccessNotificationBody": "Successfully synced {count} photos",
   "@bgSyncSuccessNotificationBody": { "placeholders": { "count": { "type": "int" } } },
   "bgSyncSuccessNotificationBodyWithFailures": "Successfully synced {succeeded} photos ({failed} failed)",
-  "@bgSyncSuccessNotificationBodyWithFailures": { "placeholders": { "succeeded": { "type": "int" }, "failed": { "type": "int" } } }
+  "@bgSyncSuccessNotificationBodyWithFailures": { "placeholders": { "succeeded": { "type": "int" }, "failed": { "type": "int" } } },
+  "log": "Log",
+  "copiedToClipboard": "Copied to clipboard",
+  "skipTlsVerification": "Skip TLS certificate verification",
+  "skipTlsWarning": "⚠️ Skipping verification is a security risk",
+  "notImplemented": "Not implemented"
 }

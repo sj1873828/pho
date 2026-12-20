@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/setting_storage_route.dart';
+import 'package:img_syncer/l10n/app_localizations.dart';
 
 class SettingBody extends StatelessWidget {
   const SettingBody({Key? key}) : super(key: key);
@@ -30,14 +31,14 @@ class SettingBody extends StatelessWidget {
                             builder: (context) => const ChooseAlbumRoute()),
                       );
                     },
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.folder_outlined,
                           // color: Theme.of(context).colorScheme.secondary,
                         ),
-                        SizedBox(width: 10),
-                        Text('local folder'),
+                        const SizedBox(width: 10),
+                        Text(AppLocalizations.of(context)!.localFolder),
                       ],
                     ),
                   ),
@@ -55,14 +56,14 @@ class SettingBody extends StatelessWidget {
                             builder: (context) => const SettingStorageRoute(),
                           ));
                     },
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.cloud_outlined,
                           // color: Theme.of(context).colorScheme.secondary,
                         ),
-                        SizedBox(width: 10),
-                        Text('Cloud storage'),
+                        const SizedBox(width: 10),
+                        Text(AppLocalizations.of(context)!.cloudStorage),
                       ],
                     ),
                   ),
