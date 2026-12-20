@@ -75,6 +75,10 @@ class TelegramClientService {
       <int, Completer<Map<String, dynamic>>>{};
   final Map<int, Completer<Map<String, dynamic>>> _sendWaiters =
       <int, Completer<Map<String, dynamic>>>{};
+  // Descargas en curso por file_id de TDLib: progreso y fin
+  // (updateFile), con sondeo getFile de respaldo en downloadMessageFile.
+  final Map<int, void Function(int received, int total)> _downloadProgress =
+      <int, void Function(int received, int total)>{};
   String _databaseDirectory = '';
 
   bool get isAuthorized => authState.value == 'ready';
@@ -182,6 +186,26 @@ class TelegramClientService {
           waiter.complete(Map<String, dynamic>.from(msg));
         }
       }
+    } else if (type == 'updateFile') {
+      final file = obj['file'];
+      if (file is Map) {
+        final id = file['id'];
+        final callback = id is int ? _downloadProgress[id] : null;
+        if (callback != null) {
+          final local = file['local'];
+          final received =
+              local is Map && local['downloaded_size'] is int
+                  ? local['downloaded_size'] as int
+                  : 0;
+          var total = file['expected_size'] is int
+              ? file['expected_size'] as int
+              : 0;
+          if (total <= 0 && file['size'] is int) {
+            total = file['size'] as int;
+          }
+          callback(received, total);
+        }
+      }
     } else if (type == 'updateMessageSendFailed') {
       final oldId = obj['old_message_id'];
       if (oldId is int) {
@@ -251,7 +275,7 @@ class TelegramClientService {
         'system_language_code': 'es',
         'device_model': 'Android',
         'system_version': '',
-        'application_version': '1.0.4',
+        'application_version': '1.0.5',
       });
     } catch (e) {
       lastError.value = e.toString();
@@ -366,8 +390,11 @@ class TelegramClientService {
 
   /// Grupos, canales y chats disponibles para elegir destino, con
   /// Mensajes guardados el primero. Carga la lista principal de
-  /// chats de TDLib (hasta 200) y resuelve título y tipo de cada uno.
-  Future<List<TelegramChatChoice>> listChats() async {
+  /// chats de TDLib hasta [limit] (50 = últimos usados, rápido;
+  /// 200 = lista completa, más lento porque se resuelve el título
+  /// de cada chat) y resuelve título y tipo de cada uno.
+  Future<List<TelegramChatChoice>> listChats({int limit = 200}) async {
+    final effectiveLimit = limit < 1 ? 1 : (limit > 500 ? 500 : limit);
     if (!isAuthorized) {
       throw Exception('Telegram: sesión de cuenta no iniciada');
     }
@@ -379,7 +406,7 @@ class TelegramClientService {
       await _request(<String, dynamic>{
         '@type': 'loadChats',
         'chat_list': <String, dynamic>{'@type': 'chatListMain'},
-        'limit': 200,
+        'limit': effectiveLimit,
       });
     } catch (_) {
       // 404 = ya están todos cargados; se sigue con getChats.
@@ -387,7 +414,7 @@ class TelegramClientService {
     final result = await _request(<String, dynamic>{
       '@type': 'getChats',
       'chat_list': <String, dynamic>{'@type': 'chatListMain'},
-      'limit': 200,
+      'limit': effectiveLimit,
     });
     final ids = result['chat_ids'];
     if (ids is List) {
@@ -454,14 +481,16 @@ class TelegramClientService {
     _fromIsolate = null;
     _pending.clear();
     _sendWaiters.clear();
+    _downloadProgress.clear();
     authState.value = 'closed';
   }
 
   /// Sube [filePath] como documento (calidad original, hasta 2 GB) y
-  /// espera a que Telegram confirme el envío.
+  /// espera a que Telegram confirme el envío. Sin [caption] (o con
+  /// caption vacío) no se manda ningún texto: el campo se omite.
   Future<TelegramClientSent> sendDocument({
     required String filePath,
-    required String caption,
+    String caption = '',
     int? chatId,
     int? topicId,
   }) async {
@@ -483,11 +512,13 @@ class TelegramClientService {
           '@type': 'inputFileLocal',
           'path': filePath,
         },
-        'caption': <String, dynamic>{
-          '@type': 'formattedText',
-          'text': caption,
-          'entities': <dynamic>[],
-        },
+        // Caption vacío = sin caption: no se incluye el campo.
+        if (caption.isNotEmpty)
+          'caption': <String, dynamic>{
+            '@type': 'formattedText',
+            'text': caption,
+            'entities': <dynamic>[],
+          },
         'disable_content_type_detection': true,
       },
     };
@@ -530,6 +561,183 @@ class TelegramClientService {
       fileId: fileId,
       fileUniqueId: fileUniqueId,
     );
+  }
+
+  /// Chat efectivo para leer/borrar un mensaje ya subido: el guardado
+  /// en la entrada, o Mensajes guardados si la entrada no trae chat
+  /// (subida a guardados). A diferencia de _resolveChatId no limpia
+  /// el destino elegido ni cae a guardados si el chat ya no existe:
+  /// para un mensaje concreto eso daría un falso «no está».
+  Future<int> _chatIdForMessage(int? chatId) async {
+    if (chatId != null && chatId != 0) {
+      try {
+        await _request(<String, dynamic>{
+          '@type': 'getChat',
+          'chat_id': chatId,
+        });
+      } catch (_) {
+        // Se intenta igualmente getMessage/deleteMessages: TDLib
+        // puede conocer el mensaje aunque getChat falle.
+      }
+      return chatId;
+    }
+    return (await _savedMessages()).id;
+  }
+
+  /// Extrae el objeto file de TDLib del contenido de un mensaje
+  /// (documento, foto —tamaño mayor—, vídeo, animación, audio…).
+  static Map<String, dynamic>? _fileFromContent(dynamic content) {
+    if (content is! Map) return null;
+    Map<String, dynamic>? asFile(dynamic v) =>
+        v is Map && v['@type'] == 'file' && v['id'] is int
+            ? Map<String, dynamic>.from(v)
+            : null;
+    final doc = content['document'];
+    if (doc is Map) {
+      final f = asFile(doc['document']);
+      if (f != null) return f;
+    }
+    final photo = content['photo'];
+    if (photo is Map) {
+      final sizes = photo['sizes'];
+      if (sizes is List && sizes.isNotEmpty) {
+        final last = sizes.last;
+        if (last is Map) {
+          final f = asFile(last['photo']);
+          if (f != null) return f;
+        }
+      }
+    }
+    for (final key in ['video', 'animation', 'audio', 'voice_note',
+        'video_note', 'sticker']) {
+      final holder = content[key];
+      if (holder is Map) {
+        final f = asFile(holder[key]);
+        if (f != null) return f;
+      }
+    }
+    return null;
+  }
+
+  /// Descarga el archivo del mensaje [messageId] del chat [chatId]
+  /// (null = Mensajes guardados) con la cuenta cliente y devuelve la
+  /// ruta local de TDLib ya completa. Progreso por updateFile y
+  /// sondeo getFile de respaldo (por si un update se pierde).
+  /// No hay streaming: el archivo baja entero antes de devolver.
+  Future<String> downloadMessageFile({
+    int? chatId,
+    required int messageId,
+    void Function(int received, int total)? onProgress,
+  }) async {
+    if (!isAuthorized) {
+      throw Exception('Telegram: sesión de cuenta no iniciada');
+    }
+    final effectiveChatId = await _chatIdForMessage(chatId);
+    final message = await _request(<String, dynamic>{
+      '@type': 'getMessage',
+      'chat_id': effectiveChatId,
+      'message_id': messageId,
+    });
+    final file = _fileFromContent(message['content']);
+    if (file == null) {
+      throw Exception('Telegram: el mensaje no contiene un archivo');
+    }
+    final fileId = file['id'] as int;
+    var total = file['expected_size'] is int ? file['expected_size'] as int : 0;
+    if (total <= 0 && file['size'] is int) total = file['size'] as int;
+
+    String? completedPath(Map<String, dynamic> f) {
+      final local = f['local'];
+      if (local is Map &&
+          local['is_downloading_completed'] == true &&
+          (local['path'] ?? '').toString().isNotEmpty) {
+        return local['path'].toString();
+      }
+      return null;
+    }
+
+    final already = completedPath(file);
+    if (already != null) {
+      onProgress?.call(total, total);
+      return already;
+    }
+    if (onProgress != null) {
+      _downloadProgress[fileId] = onProgress;
+    }
+    try {
+      final started = await _request(<String, dynamic>{
+        '@type': 'downloadFile',
+        'file_id': fileId,
+        'priority': 32,
+        'offset': 0,
+        'limit': 0,
+        'synchronous': false,
+      });
+      final doneNow = completedPath(started);
+      if (doneNow != null) return doneNow;
+      final deadline = DateTime.now().add(const Duration(minutes: 60));
+      while (DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        final current = await _request(<String, dynamic>{
+          '@type': 'getFile',
+          'file_id': fileId,
+        });
+        final local = current['local'];
+        if (local is Map) {
+          final received = local['downloaded_size'] is int
+              ? local['downloaded_size'] as int
+              : 0;
+          var expected = current['expected_size'] is int
+              ? current['expected_size'] as int
+              : total;
+          if (expected <= 0 && current['size'] is int) {
+            expected = current['size'] as int;
+          }
+          onProgress?.call(received, expected);
+          if (local['is_downloading_completed'] != true &&
+              local['is_downloading_active'] != true) {
+            if (local['can_be_downloaded'] != true) {
+              throw Exception('Telegram: la descarga se interrumpió');
+            }
+            // Pausada (p. ej. cambio de red): se reanuda.
+            await _request(<String, dynamic>{
+              '@type': 'downloadFile',
+              'file_id': fileId,
+              'priority': 32,
+              'offset': 0,
+              'limit': 0,
+              'synchronous': false,
+            });
+          }
+        }
+        final path = completedPath(current);
+        if (path != null) return path;
+      }
+      throw Exception('Telegram: descarga sin completar (60 min)');
+    } finally {
+      _downloadProgress.remove(fileId);
+    }
+  }
+
+  /// Borra mensajes del chat [chatId] (null = Mensajes guardados)
+  /// para todos (revoke). Lanza si TDLib lo rechaza (p. ej. canal
+  /// sin permiso de borrado).
+  Future<void> deleteMessages({
+    int? chatId,
+    required List<int> messageIds,
+  }) async {
+    if (!isAuthorized) {
+      throw Exception('Telegram: sesión de cuenta no iniciada');
+    }
+    final ids = messageIds.where((id) => id != 0).toList();
+    if (ids.isEmpty) return;
+    final effectiveChatId = await _chatIdForMessage(chatId);
+    await _request(<String, dynamic>{
+      '@type': 'deleteMessages',
+      'chat_id': effectiveChatId,
+      'message_ids': ids,
+      'revoke': true,
+    });
   }
 }
 
