@@ -1006,6 +1006,62 @@ class TelegramService {
     return result;
   }
 
+  /// Resuelve el archivo real de [entity] verificando su identidad
+  /// por tamaño (y nombre) contra MediaStore. Nunca devuelve un
+  /// archivo que no coincida con el seleccionado si el tamaño
+  /// esperado se conoce: prefiere fallar en visible.
+  static Future<File> _resolveUploadFile(
+      AssetEntity entity, String name) async {
+    var fresh = entity;
+    try {
+      fresh = await entity.obtainForNewProperties() ?? entity;
+    } catch (_) {}
+    var expected = 0;
+    try {
+      expected = await fresh.fileSize;
+    } catch (_) {}
+    for (var pass = 0; pass < 2; pass++) {
+      final candidates = <File>[];
+      for (final getter in <Future<File?> Function()>[
+        () => fresh.file,
+        () => fresh.originFile,
+      ]) {
+        try {
+          final f = await getter();
+          if (f != null && await f.exists()) candidates.add(f);
+        } catch (_) {}
+      }
+      File? bySize;
+      File? byName;
+      for (final f in candidates) {
+        final len = await f.length();
+        final base = f.path.split('/').last;
+        if (expected > 0 && len == expected && base == name) return f;
+        if (expected > 0 && len == expected) bySize ??= f;
+        if (base == name) byName ??= f;
+      }
+      if (bySize != null) return bySize;
+      if (expected <= 0 && byName != null) return byName;
+      if (expected <= 0 && candidates.isNotEmpty) return candidates.first;
+      if (pass == 0) {
+        // Posible copia en caché reutilizada de otra entidad:
+        // limpiar la caché de archivos de photo_manager y
+        // resolver de nuevo desde MediaStore.
+        try {
+          await PhotoManager.clearFileCache();
+        } catch (_) {}
+        try {
+          fresh = await entity.obtainForNewProperties() ?? entity;
+          expected = await fresh.fileSize;
+        } catch (_) {}
+      }
+    }
+    TelegramDb.recordError(
+        'No se subió «$name»: el archivo obtenido no coincide con el seleccionado (tamaño esperado $expected).');
+    throw TelegramException(
+        'api', 'el archivo obtenido no coincide con el seleccionado: $name');
+  }
+
   static Future<bool> _uploadOne(
     Asset asset, {
     required bool encrypt,
@@ -1019,11 +1075,19 @@ class TelegramService {
     if (entity == null) {
       throw TelegramException('api', 'solo se sube desde Local');
     }
-    final file = await entity.originFile;
-    if (file == null) {
-      throw TelegramException('api', 'archivo local no disponible');
-    }
     final name = await asset.name();
+    // Archivo FIEL al seleccionado: Ángel reportó que siempre se
+    // subía el mismo archivo pequeño, el primero seleccionado,
+    // cifrado o sin cifrar. La vía anterior confiaba a ciegas en
+    // entity.originFile, que en Android puede devolver una copia
+    // en la caché de photo_manager reutilizada entre entidades.
+    // Ahora se resuelve la entidad fresca por su id, se prueba
+    // primero la ruta directa (entity.file) y se verifica el
+    // tamaño contra el que MediaStore declara para ESA entidad
+    // (entity.fileSize); si no coincide, se limpia la caché de
+    // archivos del plugin y se reintenta, y si sigue sin
+    // coincidir se falla en visible en vez de subir otro archivo.
+    final file = await _resolveUploadFile(entity, name);
     final date = asset.dateCreated().toIso8601String();
     final size = await file.length();
     final fingerprint = '$name|$date|$size';
@@ -1044,8 +1108,22 @@ class TelegramService {
     int? previewMessageId;
     String? previewFileId;
     Uint8List? thumb;
+    // Preview fiel al archivo verificado: en imágenes se genera
+    // reduciendo el propio archivo que se va a subir, no una
+    // miniatura cacheada que podría ser de otra foto.
+    if (!asset.isVideo() && size <= 25 * 1024 * 1024) {
+      try {
+        final decoded = img.decodeImage(await file.readAsBytes());
+        if (decoded != null) {
+          final small = img.copyResize(decoded,
+              width: decoded.width >= decoded.height ? 320 : null,
+              height: decoded.height > decoded.width ? 320 : null);
+          thumb = Uint8List.fromList(img.encodeJpg(small, quality: 70));
+        }
+      } catch (_) {}
+    }
     try {
-      thumb = await entity.thumbnailDataWithSize(
+      thumb ??= await entity.thumbnailDataWithSize(
           const ThumbnailSize(320, 320),
           quality: 70);
     } catch (e) {
