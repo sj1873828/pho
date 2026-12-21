@@ -852,4 +852,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get telegramDiagRegenerating => "正在重新生成预览…";
+
+  @override
+  String get telegramRebuildIndex => "从 Telegram 重建索引";
 }
