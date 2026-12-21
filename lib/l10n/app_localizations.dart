@@ -1202,6 +1202,9 @@ abstract class AppLocalizations {
   String get telegramDiagPreviews;
 
   String get telegramDiagRegenerating;
+
+  String get telegramRebuildIndex;
+
   String get sectionsView;
 }
 
