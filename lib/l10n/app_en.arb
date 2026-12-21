@@ -404,5 +404,6 @@
   "telegramNoHistoryHint": "Only photos and videos you upload to Telegram from the app will appear here, with their thumbnail.",
   "telegramDiagEntries": "Entries in the index",
   "telegramDiagPreviews": "Previews on this device",
-  "telegramDiagRegenerating": "regenerating previews…"
+  "telegramDiagRegenerating": "regenerating previews…",
+  "telegramRebuildIndex": "Rebuild index from Telegram"
 }
