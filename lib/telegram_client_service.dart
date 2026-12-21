@@ -39,6 +39,39 @@ class TelegramChatChoice {
   final bool isForum;
 }
 
+/// Un mensaje con documento/foto del historial de un chat, tal como
+/// lo devuelve getChatHistory. Sirve para reconstruir el índice de
+/// wdFotos desde el propio Telegram si el JSON local está vacío o
+/// roto: el historial del chat destino es la fuente de verdad de
+/// respaldo y la vista Nube → Telegram se autorrepara desde ahí.
+class TelegramHistoryMessage {
+  const TelegramHistoryMessage({
+    required this.chatId,
+    required this.messageId,
+    required this.date,
+    required this.isOutgoing,
+    required this.fileName,
+    required this.fileSize,
+    required this.mimeType,
+    required this.isPhoto,
+  });
+  final int chatId;
+  final int messageId;
+
+  /// Fecha del mensaje (segundos Unix, como la da TDLib).
+  final int date;
+  final bool isOutgoing;
+
+  /// Nombre del documento en Telegram (en wdFotos, opaco `.bin`).
+  final String fileName;
+  final int fileSize;
+  final String mimeType;
+
+  /// true si el contenido es una foto (preview en claro vía bot),
+  /// false si es un documento (original o preview cifrada).
+  final bool isPhoto;
+}
+
 class _ResolvedChat {
   const _ResolvedChat(this.id, this.isForum);
   final int id;
@@ -292,7 +325,7 @@ class TelegramClientService {
         'system_language_code': 'es',
         'device_model': 'Android',
         'system_version': '',
-        'application_version': '1.0.5',
+        'application_version': '1.0.9',
       });
     } catch (e) {
       lastError.value = e.toString();
@@ -747,6 +780,92 @@ class TelegramClientService {
     } finally {
       _downloadProgress.remove(fileId);
     }
+  }
+
+  /// Id del chat de Mensajes guardados de la cuenta.
+  Future<int> savedMessagesChatId() async {
+    if (!isAuthorized) {
+      throw Exception('Telegram: sesión de cuenta no iniciada');
+    }
+    return (await _savedMessages()).id;
+  }
+
+  /// Historial de documentos/fotos de un chat (getChatHistory),
+  /// de más reciente a más antiguo. [fromMessageId] 0 = desde el
+  /// último; para paginar hacia atrás se pasa el id más antiguo ya
+  /// visto. Solo mensajes con documento o foto: el resto del chat
+  /// (texto, etc.) no entra en el índice de wdFotos.
+  Future<List<TelegramHistoryMessage>> getChatHistoryDocuments({
+    required int chatId,
+    int fromMessageId = 0,
+    int limit = 100,
+  }) async {
+    if (!isAuthorized) {
+      throw Exception('Telegram: sesión de cuenta no iniciada');
+    }
+    final result = await _request(<String, dynamic>{
+      '@type': 'getChatHistory',
+      'chat_id': chatId,
+      'from_message_id': fromMessageId,
+      'offset': 0,
+      'limit': limit,
+      'only_local': false,
+    });
+    final messages = result['messages'];
+    final out = <TelegramHistoryMessage>[];
+    if (messages is! List) return out;
+    for (final raw in messages) {
+      if (raw is! Map) continue;
+      final msg = Map<String, dynamic>.from(raw);
+      final id = msg['id'];
+      if (id is! int || id == 0) continue;
+      final content = msg['content'];
+      if (content is! Map) continue;
+      final type = content['@type']?.toString() ?? '';
+      String fileName = '';
+      var fileSize = 0;
+      var mimeType = '';
+      var isPhoto = false;
+      if (type == 'messageDocument') {
+        final doc = content['document'];
+        if (doc is Map) {
+          fileName = (doc['file_name'] ?? '').toString();
+          mimeType = (doc['mime_type'] ?? '').toString();
+          final file = doc['document'];
+          if (file is Map) {
+            fileSize = file['size'] is int
+                ? file['size'] as int
+                : (file['expected_size'] is int
+                    ? file['expected_size'] as int
+                    : 0);
+          }
+        }
+      } else if (type == 'messagePhoto') {
+        isPhoto = true;
+        mimeType = 'image/jpeg';
+        final file = _fileFromContent(content);
+        if (file != null) {
+          fileSize = file['size'] is int
+              ? file['size'] as int
+              : (file['expected_size'] is int
+                  ? file['expected_size'] as int
+                  : 0);
+        }
+      } else {
+        continue;
+      }
+      out.add(TelegramHistoryMessage(
+        chatId: msg['chat_id'] is int ? msg['chat_id'] as int : chatId,
+        messageId: id,
+        date: msg['date'] is int ? msg['date'] as int : 0,
+        isOutgoing: msg['is_outgoing'] == true,
+        fileName: fileName,
+        fileSize: fileSize,
+        mimeType: mimeType,
+        isPhoto: isPhoto,
+      ));
+    }
+    return out;
   }
 
   /// Borra mensajes del chat [chatId] (null = Mensajes guardados)
