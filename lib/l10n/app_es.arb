@@ -404,5 +404,6 @@
   "telegramNoHistoryHint": "Aquí aparecerán las fotos y vídeos que subas a Telegram desde la aplicación, con su miniatura.",
   "telegramDiagEntries": "Entradas en el índice",
   "telegramDiagPreviews": "Previews en este dispositivo",
-  "telegramDiagRegenerating": "regenerando previews…"
+  "telegramDiagRegenerating": "regenerando previews…",
+  "telegramRebuildIndex": "Reconstruir índice desde Telegram"
 }
