@@ -35,6 +35,7 @@ class TelegramEntry {
     this.chatId,
     this.chatTitle,
     this.thumbFile,
+    this.viaClient,
   });
 
   /// `<deviceId>:<localId>` — único por dispositivo y foto.
@@ -73,6 +74,14 @@ class TelegramEntry {
   /// directorio privado cambia. Ausente en JSON antiguo: compatible,
   /// el nombre se deriva de chatId+originalMessageId al leer.
   final String? thumbFile;
+
+  /// true = subida con la cuenta cliente (message_id de TDLib);
+  /// false = subida con el bot (message_id de la Bot API, hay que
+  /// convertirlo <<20 para usarlo en TDLib). Ausente en entradas
+  /// antiguas: se infiere como antes (sin chatTitle = bot).
+  final bool? viaClient;
+
+  bool get fromBot => viaClient == false || (viaClient == null && chatTitle == null);
 
   /// Nombre canónico de la preview interna de esta entrada, derivado
   /// del identificador en Telegram (chat + mensaje original). Sin
@@ -119,6 +128,7 @@ class TelegramEntry {
         chatId: chatId,
         chatTitle: chatTitle,
         thumbFile: value,
+        viaClient: viaClient,
       );
 
   /// Huella para «solo nuevas» entre dispositivos: misma foto subida
@@ -147,6 +157,7 @@ class TelegramEntry {
         'chatId': chatId,
         'chatTitle': chatTitle,
         'thumbFile': thumbFile,
+        'viaClient': viaClient,
       };
 
   factory TelegramEntry.fromJson(Map<String, dynamic> j) => TelegramEntry(
@@ -172,6 +183,7 @@ class TelegramEntry {
         chatId: j['chatId'] is int ? j['chatId'] as int : null,
         chatTitle: j['chatTitle']?.toString(),
         thumbFile: j['thumbFile']?.toString(),
+        viaClient: j['viaClient'] is bool ? j['viaClient'] as bool : null,
       );
 }
 
