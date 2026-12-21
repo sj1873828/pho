@@ -684,7 +684,8 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   void initState() {
     super.initState();
     TelegramDb.instance.revision.addListener(_refresh);
-    TelegramService.refreshDb().then((_) {
+    TelegramDb.lastError.addListener(_refresh);
+    TelegramService.refreshDb(forceRebuild: true).then((_) {
       if (mounted) setState(() {});
       _updateDiag();
     });
@@ -706,6 +707,7 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   @override
   void dispose() {
     TelegramDb.instance.revision.removeListener(_refresh);
+    TelegramDb.lastError.removeListener(_refresh);
     super.dispose();
   }
 
@@ -791,6 +793,12 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
         setState(() => _regenerating = true);
       }
       final regenerated = await TelegramService.ensureThumb(e);
+      if (regenerated == null) {
+        // Un fallo no queda cacheado: la próxima reconstrucción de
+        // la vista lo reintenta (antes el futuro nulo quedaba en
+        // _thumbFiles y la fila no se recuperaba en la sesión).
+        _thumbFiles.remove(cacheKey);
+      }
       if (mounted) {
         setState(() => _regenerating = false);
         _updateDiag();
@@ -828,20 +836,45 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   /// en este dispositivo, para saber qué pasa sin adivinar.
   Widget _diagHeader(int total) {
     final previews = _previewCount;
+    final error = TelegramDb.lastError.value;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              '${l10n.telegramDiagEntries}: $total · '
-              '${l10n.telegramDiagPreviews}: ${previews ?? '…'}'
-              '${_regenerating ? ' · ${l10n.telegramDiagRegenerating}' : ''}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+          Row(
+            children: [
+              const Icon(Icons.info_outline, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${l10n.telegramDiagEntries}: $total · '
+                  '${l10n.telegramDiagPreviews}: ${previews ?? '…'}'
+                  '${_regenerating ? ' · ${l10n.telegramDiagRegenerating}' : ''}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh, size: 18),
+                tooltip: l10n.telegramRebuildIndex,
+                onPressed: () async {
+                  _thumbFiles.clear();
+                  await TelegramService.refreshDb(forceRebuild: true);
+                  if (mounted) setState(() {});
+                  _updateDiag();
+                },
+              ),
+            ],
           ),
+          if (error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 22, bottom: 4),
+              child: Text(
+                error,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error),
+              ),
+            ),
         ],
       ),
     );
