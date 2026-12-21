@@ -404,5 +404,6 @@
   "telegramNoHistoryHint": "这里只会显示你通过本应用上传到 Telegram 的照片和视频，并附带缩略图。",
   "telegramDiagEntries": "索引中的条目",
   "telegramDiagPreviews": "此设备上的预览",
-  "telegramDiagRegenerating": "正在重新生成预览…"
+  "telegramDiagRegenerating": "正在重新生成预览…",
+  "telegramRebuildIndex": "从 Telegram 重建索引"
 }
