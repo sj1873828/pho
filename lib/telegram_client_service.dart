@@ -13,8 +13,13 @@ import 'package:img_syncer/wdfotos_settings.dart';
 
 /// Resultado de subir un documento con el cliente de cuenta.
 class TelegramClientSent {
-  const TelegramClientSent({this.messageId, this.fileId, this.fileUniqueId});
+  const TelegramClientSent(
+      {this.messageId, this.chatId, this.fileId, this.fileUniqueId});
   final int? messageId;
+  /// Chat REAL al que llegó el mensaje (puede diferir del destino
+  /// pedido si TDLib cayó a Mensajes guardados): es el que debe
+  /// guardar el índice junto al message_id.
+  final int? chatId;
   final String? fileId;
   final String? fileUniqueId;
 }
@@ -75,6 +80,12 @@ class TelegramClientService {
       <int, Completer<Map<String, dynamic>>>{};
   final Map<int, Completer<Map<String, dynamic>>> _sendWaiters =
       <int, Completer<Map<String, dynamic>>>{};
+  // Resultados de envío que llegaron antes de registrar la espera
+  // (archivo pequeño confirmado al instante): sin este colchón la
+  // espera nunca se completaba y la subida quedaba colgada.
+  final Map<int, Map<String, dynamic>> _earlySendResults =
+      <int, Map<String, dynamic>>{};
+  final Map<int, String> _earlySendErrors = <int, String>{};
   // Descargas en curso por file_id de TDLib: progreso y fin
   // (updateFile), con sondeo getFile de respaldo en downloadMessageFile.
   final Map<int, void Function(int received, int total)> _downloadProgress =
@@ -184,6 +195,9 @@ class TelegramClientService {
         final waiter = _sendWaiters.remove(oldId);
         if (waiter != null && !waiter.isCompleted) {
           waiter.complete(Map<String, dynamic>.from(msg));
+        } else {
+          if (_earlySendResults.length > 64) _earlySendResults.clear();
+          _earlySendResults[oldId] = Map<String, dynamic>.from(msg);
         }
       }
     } else if (type == 'updateFile') {
@@ -213,6 +227,9 @@ class TelegramClientService {
         if (waiter != null && !waiter.isCompleted) {
           waiter.completeError(
               Exception('Telegram: envío fallido ${obj['error'] ?? ''}'));
+        } else {
+          if (_earlySendErrors.length > 64) _earlySendErrors.clear();
+          _earlySendErrors[oldId] = '${obj['error'] ?? ''}';
         }
       }
     }
@@ -530,13 +547,24 @@ class TelegramClientService {
     final tempId = sent['id'];
     Map<String, dynamic> message = sent;
     if (tempId is int) {
-      final waiter = Completer<Map<String, dynamic>>();
-      _sendWaiters[tempId] = waiter;
-      try {
-        message = await waiter.future.timeout(const Duration(minutes: 60));
-      } on TimeoutException {
-        _sendWaiters.remove(tempId);
-        throw Exception('Telegram: subida sin confirmar (60 min)');
+      // El id de sendMessage es temporal: el definitivo llega en
+      // updateMessageSendSucceeded (old_message_id -> message.id) y
+      // es ESE el que se guarda en el índice, nunca el temporal.
+      final early = _earlySendResults.remove(tempId);
+      final earlyError = _earlySendErrors.remove(tempId);
+      if (early != null) {
+        message = early;
+      } else if (earlyError != null) {
+        throw Exception('Telegram: envío fallido $earlyError');
+      } else {
+        final waiter = Completer<Map<String, dynamic>>();
+        _sendWaiters[tempId] = waiter;
+        try {
+          message = await waiter.future.timeout(const Duration(minutes: 60));
+        } on TimeoutException {
+          _sendWaiters.remove(tempId);
+          throw Exception('Telegram: subida sin confirmar (60 min)');
+        }
       }
     }
     String? fileId;
@@ -556,8 +584,10 @@ class TelegramClientService {
       }
     }
     final messageId = message['id'];
+    final sentChatId = message['chat_id'];
     return TelegramClientSent(
       messageId: messageId is int ? messageId : null,
+      chatId: sentChatId is int ? sentChatId : target.id,
       fileId: fileId,
       fileUniqueId: fileUniqueId,
     );
