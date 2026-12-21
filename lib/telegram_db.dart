@@ -131,6 +131,39 @@ class TelegramEntry {
         viaClient: viaClient,
       );
 
+  /// Copia rellenando solo los campos que faltaban (reconstrucción
+  /// desde el historial de Telegram): nunca pisa datos ya conocidos
+  /// de la entrada local, como el nombre real o la fecha de la foto.
+  TelegramEntry filledWith({
+    int? previewMessageId,
+    String? thumbFile,
+    int? chatId,
+    String? remoteName,
+  }) =>
+      TelegramEntry(
+        key: key,
+        localId: localId,
+        name: name,
+        date: date,
+        uploadedAt: uploadedAt,
+        deviceId: deviceId,
+        deviceName: deviceName,
+        encrypted: encrypted,
+        topicId: topicId,
+        size: size,
+        mimeType: mimeType,
+        originalMessageId: originalMessageId,
+        originalFileId: originalFileId,
+        originalFileUniqueId: originalFileUniqueId,
+        previewMessageId: this.previewMessageId ?? previewMessageId,
+        previewFileId: previewFileId,
+        remoteName: this.remoteName ?? remoteName,
+        chatId: this.chatId ?? chatId,
+        chatTitle: chatTitle,
+        thumbFile: this.thumbFile ?? thumbFile,
+        viaClient: viaClient,
+      );
+
   /// Huella para «solo nuevas» entre dispositivos: misma foto subida
   /// desde otro teléfono tiene otro localId, pero mismo nombre, fecha
   /// y tamaño.
@@ -233,6 +266,18 @@ class TelegramDb {
   /// sin necesidad de réplica WebDAV.
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
+  /// Último error de índice/preview en español, para el diagnóstico
+  /// visible en Nube → Telegram. Antes todos estos fallos se
+  /// tragaban en silencio (catch vacío) y la vista quedaba con
+  /// iconos sin ninguna pista de qué había fallado.
+  static final ValueNotifier<String> lastError = ValueNotifier<String>('');
+
+  static void recordError(String message) {
+    if (message.isNotEmpty && lastError.value != message) {
+      lastError.value = message;
+    }
+  }
+
   List<TelegramEntry> get sorted {
     final list = List<TelegramEntry>.of(entries);
     list.sort((a, b) => b.date.compareTo(a.date));
@@ -312,7 +357,9 @@ class TelegramDb {
       if (await f.exists()) {
         _merge(_parse(await f.readAsString()));
       }
-    } catch (_) {}
+    } catch (e) {
+      recordError('No se pudo leer el índice local de Telegram: $e');
+    }
   }
 
   Future<void> saveLocal() async {
@@ -320,7 +367,9 @@ class TelegramDb {
       final f = await _file();
       await f.writeAsString(
           const JsonEncoder.withIndent('  ').convert(_toJson()));
-    } catch (_) {}
+    } catch (e) {
+      recordError('No se pudo guardar el índice local de Telegram: $e');
+    }
   }
 
   Future<void> upsert(TelegramEntry entry) async {
@@ -328,6 +377,45 @@ class TelegramDb {
     _merge([entry]);
     await saveLocal();
     revision.value++;
+  }
+
+  /// Entrada reconstruida desde el historial del chat de Telegram.
+  /// Si ya existe una entrada para ese chat+mensaje (en cualquier
+  /// forma del id: TDLib o Bot API), solo se rellenan los huecos
+  /// (preview, miniatura) sin duplicarla ni pisar su nombre real.
+  /// Devuelve true si el índice cambió.
+  Future<bool> upsertReconstructed(TelegramEntry entry) async {
+    await loadLocal();
+    final mid = entry.originalMessageId;
+    var i = entries.indexWhere((x) => x.key == entry.key);
+    if (i < 0 && mid != null) {
+      i = entries.indexWhere((x) =>
+          x.chatId == entry.chatId &&
+          (x.originalMessageId == mid ||
+              (x.originalMessageId != null &&
+                  (x.originalMessageId! << 20) == mid) ||
+              (x.originalMessageId != null &&
+                  x.originalMessageId == (mid >> 20) &&
+                  (mid & 0xFFFFF) == 0)));
+    }
+    if (i < 0) {
+      entries.add(entry);
+    } else {
+      final before = entries[i];
+      entries[i] = before.filledWith(
+        previewMessageId: entry.previewMessageId,
+        thumbFile: entry.thumbFile,
+        chatId: entry.chatId,
+        remoteName: entry.remoteName,
+      );
+      if (identical(before.thumbFile, entries[i].thumbFile) &&
+          before.previewMessageId == entries[i].previewMessageId) {
+        return false;
+      }
+    }
+    await saveLocal();
+    revision.value++;
+    return true;
   }
 
   /// Anota la miniatura regenerada de una entrada y persiste.
