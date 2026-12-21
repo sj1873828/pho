@@ -780,7 +780,11 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
   /// thumbFile pero el archivo no existía aquí, nunca se regeneraba
   /// y la fila quedaba con el icono para siempre.
   Widget _leading(TelegramEntry e) {
-    final future = _thumbFiles.putIfAbsent(e.key, () async {
+    // La clave incluye thumbFile y mensaje: si la entrada se
+    // resube o su preview se regenera, no se sirve el futuro viejo
+    // (antes un fallo quedaba cacheado toda la sesión).
+    final cacheKey = '${e.key}|${e.thumbFile}|${e.chatId}|${e.originalMessageId}';
+    final future = _thumbFiles.putIfAbsent(cacheKey, () async {
       final local = await TelegramDb.localThumbFile(e);
       if (local != null) return local;
       if (mounted && !_regenerating) {
@@ -812,6 +816,7 @@ class _TelegramHistoryViewState extends State<TelegramHistoryView> {
         return _withBadges(
           e,
           _thumbBox(Image.file(file,
+              key: ValueKey<String>('${file.path}|${e.thumbFile}'),
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => _iconThumb(e))),
         );
