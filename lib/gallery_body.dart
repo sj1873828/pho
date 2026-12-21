@@ -722,7 +722,7 @@ class GalleryBodyState extends State<GalleryBody>
                       selected: _telegramCloudActive,
                       onSelected: (_) async {
                         setState(() => _showTelegramCloud = true);
-                        await TelegramService.refreshDb();
+                        await TelegramService.refreshDb(forceRebuild: true);
                         if (mounted) setState(() {});
                       },
                     ),
