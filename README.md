@@ -2,6 +2,8 @@
 >
 > — Ángel
 >
+> **wdFotos 1.0.9:** Nube → Telegram se autorrepara desde el propio Telegram: si el índice local está vacío o faltan previews, la app reconstruye índice y previews internas desde el historial del chat destino (getChatHistory), reconociendo las subidas por su nombre opaco y emparejando cada original con su mensaje de preview anterior, que se descarga y descifra. La entrada del índice se guarda siempre tras subir aunque la preview falle, y el diagnóstico de la vista muestra el último error en español con botón de reconstrucción. Incluye todo lo de la 1.0.8.
+>
 > **wdFotos 1.0.8:** el índice de Telegram guarda el chat real del mensaje confirmado y la vía de subida (cuenta o bot), para que la preview interna unida a chat+mensaje y la apertura/descifrado apunten siempre al mensaje correcto; la regeneración de previews prueba ambas formas del identificador y la vista no cachea fallos. Incluye todo lo de la 1.0.7, cuya APK no llegó a Dropbox.
 >
 > **wdFotos 1.0.7:** la preview de cada archivo subido a Telegram se guarda internamente en la app (soporte privado, `telegram_previews/tg_<chat>_<mensaje>.jpg`, unida al identificador del archivo) y se muestra en Nube → Telegram; si falta en este dispositivo se regenera sola al abrir la vista (copia local, vista previa de Telegram u original reducido). Con URL WebDAV especificada, el índice y las previews se guardan en esa ruta (`telegram_previews/` junto al JSON) y otro dispositivo los descarga a su caché interna al sincronizar. La vista de Telegram muestra un diagnóstico con las entradas del índice y las previews presentes.
