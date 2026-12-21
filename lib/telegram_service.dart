@@ -37,8 +37,10 @@ class TelegramUploadResult {
 /// pubspec.yaml) y los records son sintaxis de Dart 3: con un record
 /// aquí la compilación falla («records language feature»).
 class _SentFile {
-  const _SentFile({this.messageId, this.fileId, this.fileUniqueId});
+  const _SentFile(
+      {this.messageId, this.chatId, this.fileId, this.fileUniqueId});
   final int? messageId;
+  final int? chatId;
   final String? fileId;
   final String? fileUniqueId;
 }
@@ -435,14 +437,14 @@ class TelegramService {
     // el límite de descarga del bot (20 MB) se prueba antes el bot.
     // En cualquier caso, si una vía falla se intenta la otra.
     final botFirst =
-        canBot && entry.chatTitle == null && entry.size <= 20 * 1024 * 1024;
+        canBot && entry.fromBot && entry.size <= 20 * 1024 * 1024;
     // 0 = bot, 1 = cliente con el id guardado, 2 = cliente con el id
     // convertido de Bot API a TDLib (id << 20, fórmula de TDLib):
     // permite descargar con la cuenta una subida hecha por el bot,
     // también si pasa de los 20 MB que deja bajar el bot.
     final attempts = <int>[
       if (botFirst) 0,
-      if (canClient && entry.chatTitle == null) 2,
+      if (canClient && entry.fromBot) 2,
       if (canClient) 1,
       if (canBot && !botFirst) 0,
     ];
@@ -552,10 +554,10 @@ class TelegramService {
       // falso OK). Con chatTitle = cuenta cliente primero.
       // 0 = bot, 1 = cliente ids tal cual, 2 = cliente ids << 20.
       final attempts = <int>[
-        if (canBot && entry.chatTitle == null) 0,
-        if (canClient && entry.chatTitle == null) 2,
+        if (canBot && entry.fromBot) 0,
+        if (canClient && entry.fromBot) 2,
         if (canClient) 1,
-        if (canBot && entry.chatTitle != null) 0,
+        if (canBot && !entry.fromBot) 0,
       ];
       for (final attempt in attempts) {
         try {
@@ -617,13 +619,24 @@ class TelegramService {
         WdFotosSettings.telegramClientConfigured &&
         await _useClient()) {
       try {
-        var path = await TelegramClientService.instance
-            .downloadMessageFile(
-          chatId: entry.chatId,
-          messageId: entry.chatTitle == null
-              ? entry.previewMessageId! << 20
-              : entry.previewMessageId!,
-        );
+        // Forma preferida según la vía de subida y, si falla, la
+        // otra: entradas antiguas pueden traer el id en la forma
+        // contraria y con una sola forma la preview no se
+        // regeneraba nunca.
+        final rawId = entry.previewMessageId!;
+        final ids = entry.fromBot ? [rawId << 20, rawId] : [rawId, rawId << 20];
+        String? path;
+        Object? lastError;
+        for (final id in ids) {
+          try {
+            path = await TelegramClientService.instance
+                .downloadMessageFile(chatId: entry.chatId, messageId: id);
+            break;
+          } catch (e) {
+            lastError = e;
+          }
+        }
+        if (path == null) throw lastError ?? Exception('sin preview');
         var bytes = await File(path).readAsBytes();
         if (entry.encrypted) {
           final pw = settingModel.encryptionPassword;
@@ -909,9 +922,14 @@ class TelegramService {
     // archivo subido (chat+mensaje) y verificada en disco antes de
     // anotarla en el índice. Si algo falla se reintenta una vez; la
     // subida sigue válida y ensureThumb la regenerará al abrir Nube.
-    final chatId = useClient
-        ? int.tryParse(WdFotosSettings.telegramTargetChatId)
-        : int.tryParse(_chatId);
+    // El chat guardado es el REAL del mensaje confirmado, no el
+    // destino pedido: si TDLib cayó a Mensajes guardados o el
+    // destino venía vacío, el índice apuntaba a otro chat y al
+    // abrir/regenerar no se encontraba el mensaje.
+    final chatId = msg.chatId ??
+        (useClient
+            ? int.tryParse(WdFotosSettings.telegramTargetChatId)
+            : int.tryParse(_chatId));
     String? thumbFile;
     if (thumb != null && thumb.isNotEmpty) {
       for (var attempt = 0; attempt < 2 && thumbFile == null; attempt++) {
@@ -948,6 +966,7 @@ class TelegramService {
               ? 'Mensajes guardados'
               : WdFotosSettings.telegramTargetChatTitle)
           : null,
+      viaClient: useClient,
     ));
     return true;
   }
@@ -1015,6 +1034,7 @@ class TelegramService {
       );
       return _SentFile(
         messageId: sent.messageId,
+        chatId: sent.chatId,
         fileId: sent.fileId,
         fileUniqueId: sent.fileUniqueId,
       );
@@ -1048,11 +1068,16 @@ class TelegramService {
       if (data is Map && data['ok'] == true) {
         final result = data['result'];
         int? messageId;
+        int? sentChatId;
         String? fileId;
         String? fileUniqueId;
         if (result is Map) {
           messageId =
               result['message_id'] is int ? result['message_id'] as int : null;
+          final chat = result['chat'];
+          if (chat is Map && chat['id'] is int) {
+            sentChatId = chat['id'] as int;
+          }
           final doc = result['document'];
           if (doc is Map) {
             fileId = doc['file_id']?.toString();
@@ -1067,6 +1092,7 @@ class TelegramService {
         }
         return _SentFile(
           messageId: messageId,
+          chatId: sentChatId,
           fileId: fileId,
           fileUniqueId: fileUniqueId,
         );
