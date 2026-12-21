@@ -282,7 +282,7 @@ class TelegramService {
 
   /// Fusiona el histórico con la copia WebDAV (al abrir la app y al
   /// entrar en los ajustes/historial de Telegram).
-  static Future<void> refreshDb() async {
+  static Future<void> refreshDb({bool forceRebuild = false}) async {
     final db = TelegramDb.instance;
     await db.loadLocal();
     if (WdFotosSettings.telegramWebDavUrl.isNotEmpty) {
@@ -291,6 +291,221 @@ class TelegramService {
         WdFotosSettings.telegramWebDavUser,
         WdFotosSettings.telegramWebDavPassword,
       );
+    }
+    // Autorreparación: si el índice local está vacío o faltan
+    // previews en este dispositivo, se reconstruye desde el
+    // historial del chat de Telegram. Sin esto, un índice vacío o
+    // roto dejaba Nube → Telegram sin imágenes para siempre aunque
+    // las subidas estuvieran perfectas en el canal.
+    if (WdFotosSettings.telegramClientConfigured) {
+      var need = forceRebuild || db.entries.isEmpty;
+      if (!need) {
+        need = await db.countLocalPreviews() < db.entries.length;
+      }
+      if (need) {
+        await rebuildIndexFromTelegram(force: forceRebuild);
+      }
+    }
+  }
+
+  static bool _rebuilding = false;
+  static DateTime? _lastRebuild;
+
+  static TelegramEntry? _existingEntry(int chatId, int messageId) {
+    for (final e in TelegramDb.instance.entries) {
+      if (e.chatId != chatId || e.originalMessageId == null) continue;
+      final mid = e.originalMessageId!;
+      if (mid == messageId ||
+          (mid << 20) == messageId ||
+          (messageId & 0xFFFFF) == 0 && mid == (messageId >> 20)) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  static bool _isWdf1(List<int> b) =>
+      b.length > 48 &&
+      b[0] == 0x57 && b[1] == 0x44 && b[2] == 0x46 && b[3] == 0x31;
+
+  /// Reconstruye el índice y las previews internas desde el
+  /// historial del chat destino (y Mensajes guardados) vía TDLib
+  /// getChatHistory. Es la fuente de verdad de respaldo: aunque el
+  /// JSON local esté vacío o roto, lo subido con la app se reconoce
+  /// por su nombre opaco (`<24 hex>.bin`, sin caption) y la preview
+  /// es el mensaje pequeño inmediatamente anterior al original
+  /// (orden de subida: primero preview, después original). La
+  /// preview se descarga, se descifra si lleva WDF1 y se guarda
+  /// internamente unida a chat+mensaje; el índice se rellena sin
+  /// duplicar entradas ya conocidas. Devuelve cuántas entradas
+  /// cambiaron. Los fallos quedan en el diagnóstico visible.
+  static Future<int> rebuildIndexFromTelegram({bool force = false}) async {
+    if (_rebuilding) return 0;
+    if (!WdFotosSettings.telegramClientConfigured) {
+      TelegramDb.recordError(
+          'Sin cuenta de Telegram configurada: no se puede reconstruir el índice desde el historial.');
+      return 0;
+    }
+    final last = _lastRebuild;
+    if (!force &&
+        last != null &&
+        DateTime.now().difference(last) < const Duration(seconds: 90)) {
+      return 0;
+    }
+    _rebuilding = true;
+    var changed = 0;
+    try {
+      if (!await _useClient()) {
+        TelegramDb.recordError(
+            'Sesión de Telegram no iniciada: inicia sesión en Ajustes → Telegram para ver las previews.');
+        return 0;
+      }
+      final db = TelegramDb.instance;
+      await db.loadLocal();
+      final chats = <int>{};
+      final target = int.tryParse(WdFotosSettings.telegramTargetChatId);
+      if (target != null && target != 0) chats.add(target);
+      final botChat = int.tryParse(_chatId);
+      if (botChat != null && botChat != 0) chats.add(botChat);
+      for (final e in db.entries) {
+        if (e.chatId != null && e.chatId != 0) chats.add(e.chatId!);
+      }
+      try {
+        chats.add(await TelegramClientService.instance
+            .savedMessagesChatId());
+      } catch (_) {}
+      final opaque = RegExp(r'^[0-9a-f]{24}\.bin$');
+      for (final chatId in chats) {
+        final all = <TelegramHistoryMessage>[];
+        final seen = <int>{};
+        var from = 0;
+        for (var page = 0; page < 5; page++) {
+          final batch = await TelegramClientService.instance
+              .getChatHistoryDocuments(
+                  chatId: chatId, fromMessageId: from, limit: 100);
+          final fresh =
+              batch.where((m) => seen.add(m.messageId)).toList();
+          if (fresh.isEmpty) break;
+          all.addAll(fresh);
+          from = batch.last.messageId;
+          if (batch.length < 100) break;
+        }
+        final candidates = all
+            .where((m) => m.isPhoto || opaque.hasMatch(m.fileName))
+            .toList()
+          ..sort((a, b) => a.messageId.compareTo(b.messageId));
+        var i = 0;
+        while (i < candidates.length) {
+          final msg = candidates[i];
+          final next =
+              i + 1 < candidates.length ? candidates[i + 1] : null;
+          final small = msg.isPhoto ||
+              (msg.fileSize > 0 && msg.fileSize <= 256 * 1024);
+          TelegramHistoryMessage? preview;
+          TelegramHistoryMessage original;
+          if (small &&
+              next != null &&
+              !next.isPhoto &&
+              next.fileSize > msg.fileSize &&
+              (next.date - msg.date).abs() <= 600) {
+            preview = msg;
+            original = next;
+            i += 2;
+          } else if (small && next == null) {
+            // Preview huérfana al final (o foto pequeña sola): sin
+            // original detrás no crea entrada; si era un original
+            // pequeño, su entrada ya debería estar en el índice.
+            i++;
+            continue;
+          } else {
+            original = msg;
+            i++;
+          }
+          final existing = _existingEntry(chatId, original.messageId);
+          String? thumbFile;
+          var encrypted = existing?.encrypted ??
+              WdFotosSettings.telegramEncryptByDefault;
+          final hasThumb = existing != null &&
+              await TelegramDb.localThumbFile(existing) != null;
+          if (preview != null && !hasThumb) {
+            try {
+              final path = await TelegramClientService.instance
+                  .downloadMessageFile(
+                      chatId: chatId, messageId: preview.messageId);
+              var bytes = await File(path).readAsBytes();
+              encrypted = _isWdf1(bytes);
+              if (encrypted) {
+                final pw = settingModel.encryptionPassword;
+                if (pw.isEmpty) {
+                  TelegramDb.recordError(
+                      'Preview cifrada sin contraseña de cifrado en ajustes: no se puede mostrar.');
+                  bytes = Uint8List(0);
+                } else {
+                  bytes = TelegramCrypto.decrypt(bytes, pw);
+                }
+              }
+              if (bytes.isNotEmpty && _looksLikeImage(bytes)) {
+                final normalized = _normalizeThumb(bytes);
+                if (normalized != null) {
+                  thumbFile = await TelegramDb.saveThumb(
+                      existing?.key ??
+                          'tg:$chatId:${original.messageId}',
+                      normalized,
+                      chatId: chatId,
+                      messageId: original.messageId);
+                }
+              }
+            } catch (e) {
+              TelegramDb.recordError(
+                  'No se pudo recuperar la preview del mensaje #${original.messageId}: $e');
+            }
+          }
+          final when = original.date > 0
+              ? DateTime.fromMillisecondsSinceEpoch(original.date * 1000)
+              : DateTime.now();
+          final plainSize = encrypted && original.fileSize > 48
+              ? original.fileSize - 48
+              : original.fileSize;
+          final entry = TelegramEntry(
+            key: existing?.key ?? 'tg:$chatId:${original.messageId}',
+            localId: existing?.localId ?? '',
+            name: existing?.name ??
+                'Telegram ${when.toIso8601String().substring(0, 10)}',
+            date: existing?.date ?? when.toIso8601String(),
+            uploadedAt: when.toIso8601String(),
+            deviceId: existing?.deviceId ?? 'telegram',
+            deviceName: existing?.deviceName ?? 'Telegram',
+            encrypted: encrypted,
+            size: plainSize,
+            mimeType: original.mimeType.isNotEmpty &&
+                    original.mimeType != 'application/octet-stream'
+                ? original.mimeType
+                : existing?.mimeType,
+            originalMessageId: original.messageId,
+            previewMessageId: preview?.messageId,
+            remoteName: original.fileName,
+            chatId: chatId,
+            chatTitle: chatId == target
+                ? WdFotosSettings.telegramTargetChatTitle
+                : existing?.chatTitle,
+            thumbFile: thumbFile,
+            viaClient: true,
+          );
+          if (await db.upsertReconstructed(entry)) changed++;
+        }
+      }
+      if (changed > 0) {
+        await _pushDb();
+        TelegramDb.lastError.value = '';
+      }
+      return changed;
+    } catch (e) {
+      TelegramDb.recordError(
+          'Reconstrucción desde el historial de Telegram falló: $e');
+      return changed;
+    } finally {
+      _rebuilding = false;
+      _lastRebuild = DateTime.now();
     }
   }
 
@@ -686,9 +901,17 @@ class TelegramService {
         }
       } catch (_) {}
     }
-    if (jpeg == null || jpeg.isEmpty) return null;
+    if (jpeg == null || jpeg.isEmpty) {
+      TelegramDb.recordError(
+          'Sin preview para «${entry.name}» (#${entry.originalMessageId}): ni copia local, ni preview de Telegram, ni original reducible. Revisa sesión y contraseña de cifrado.');
+      return null;
+    }
     final normalized = _normalizeThumb(jpeg);
-    if (normalized == null) return null;
+    if (normalized == null) {
+      TelegramDb.recordError(
+          'Preview de «${entry.name}» no reconocida como imagen.');
+      return null;
+    }
     try {
       // Guardada internamente, unida al id (chat+mensaje) de la
       // entrada, y anotada en el índice solo por su nombre.
@@ -696,7 +919,9 @@ class TelegramService {
           chatId: entry.chatId, messageId: entry.originalMessageId);
       await TelegramDb.instance.setThumbFile(entry.key, name);
       return TelegramDb.localThumbFile(entry.withThumbFile(name));
-    } catch (_) {
+    } catch (e) {
+      TelegramDb.recordError(
+          'No se pudo guardar la preview interna de «${entry.name}»: $e');
       return null;
     }
   }
@@ -818,9 +1043,17 @@ class TelegramService {
     // 1) Vista previa pequeña.
     int? previewMessageId;
     String? previewFileId;
-    var thumb = await entity.thumbnailDataWithSize(
-        const ThumbnailSize(320, 320),
-        quality: 70);
+    Uint8List? thumb;
+    try {
+      thumb = await entity.thumbnailDataWithSize(
+          const ThumbnailSize(320, 320),
+          quality: 70);
+    } catch (e) {
+      // La preview nunca aborta la subida ni el registro en el
+      // índice: se regenerará desde Telegram al abrir Nube.
+      TelegramDb.recordError(
+          'Miniatura local no generada para «$name»: $e');
+    }
     if (thumb == null || thumb.isEmpty) {
       // Respaldo: la miniatura que ya usa la galería; sin ella la
       // entrada quedaba sin preview en Nube aunque subiera bien.
@@ -968,6 +1201,10 @@ class TelegramService {
           : null,
       viaClient: useClient,
     ));
+    if (thumbFile == null) {
+      TelegramDb.recordError(
+          '«$name» quedó guardado en el índice sin preview; se regenerará desde Telegram al abrir Nube.');
+    }
     return true;
   }
 
