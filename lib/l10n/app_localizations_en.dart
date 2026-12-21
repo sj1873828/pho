@@ -865,4 +865,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telegramDiagRegenerating => "regenerating previews…";
+
+  @override
+  String get telegramRebuildIndex => "Rebuild index from Telegram";
 }
